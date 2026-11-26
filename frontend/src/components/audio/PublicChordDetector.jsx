@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import ChordDetector from "./ChordDetector";
 import ChordAuthGate from "./ChordAuthGate";
+import ToolMasteringBanner from "@/components/marketing/ToolMasteringBanner";
 import FileDropzone from "@/components/ui/FileDropzone";
 import { useAuthStore } from "@/store/authStore";
 import { useEntitlementsStore } from "@/store/entitlementsStore";
@@ -24,7 +25,7 @@ export default function PublicChordDetector({ focus = "chords", sourceTool = "ch
   const fetchEntitlements = useEntitlementsStore((s) => s.fetch);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
-  const [, setResult] = useState(null);
+  const [fileSelection, setFileSelection] = useState(0);
   const [showGate, setShowGate] = useState(false);
   const registered = Boolean(user) && !user.isAnonymous;
 
@@ -48,6 +49,7 @@ export default function PublicChordDetector({ focus = "chords", sourceTool = "ch
     return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
 
+  const trackAnalysis = () => trackEvent("free_tool_analysis_completed", { source_tool: sourceTool });
   const ready = !loading;
   const requireAccount = () => {
     if (registered) return true;
@@ -61,18 +63,27 @@ export default function PublicChordDetector({ focus = "chords", sourceTool = "ch
         id="publicChordFileInput"
         fileName={file?.name}
         onChange={(event) => {
-          setResult(null);
+          setFileSelection((selection) => selection + 1);
           setFile(event.target.files?.[0] || null);
         }}
         onRemove={() => {
-          setResult(null);
+          setFileSelection((selection) => selection + 1);
           setFile(null);
         }}
       />
 
       <div className="mt-4">
         {ready ? (
-          <ChordDetector file={file} previewUrl={previewUrl} onAnalysisResult={setResult} focus={focus} sourceTool={sourceTool} beforeDetect={requireAccount} />
+          <ChordDetector
+            key={fileSelection}
+            file={file}
+            previewUrl={previewUrl}
+            onAnalysisResult={trackAnalysis}
+            focus={focus}
+            sourceTool={sourceTool}
+            beforeDetect={requireAccount}
+            resultFooter={<ToolMasteringBanner sourceTool={sourceTool} />}
+          />
         ) : (
           <p className="mt-3 text-xs text-text-secondary">{t("chordDetector.preparingUpload")}</p>
         )}

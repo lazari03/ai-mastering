@@ -9,6 +9,8 @@ import { POSTS } from "@/content/posts";
 
 // ---- Conversion CTA targets ------------------------------------------
 // One name per destination, used everywhere instead of a raw path string.
+export const MASTERING_DROPZONE = "/#mastering-dropzone";
+
 export const CTA = {
   // Frictionless entry point — no plan chosen yet, starts on Free. Lands
   // directly on the Sign Up tab (see LoginClient.jsx's ?mode= read) — every

@@ -43,7 +43,7 @@ export const metadata = buildMetadata({
   ],
 });
 
-// English-only, duplicated from lib/i18n.js's "features.f1"-"features.f6"
+// English-only feature copy for this mastering guide
 // deliberately, not imported — same reasoning as root page.js's FAQ_ITEMS:
 // this is marketing copy tied to a static SEO page, not runtime UI state,
 // and importing the i18n module would pull LanguageProvider's client-only
@@ -70,7 +70,7 @@ const FAQ_ITEMS = [
   },
   {
     question: "Is it actually free, or a time-limited trial?",
-    answer: `1 full-length master is free, no card required — a lifetime allowance, not a trial that expires after a week. After that: ${paidEntryText()}. Studio and All-Access add the Professional engine and more masters.`,
+    answer: `1 full-length WAV master is free, no card required — a lifetime allowance, not a trial that expires after a week. After that: ${paidEntryText()}. Studio and All-Access add the Professional engine and more masters.`,
   },
   {
     question: "Is Auralith Forge an online mastering service or software?",
@@ -103,7 +103,7 @@ export default function AiMasteringOnlinePage() {
       <PageHero
         eyebrow="Free AI Mastering Online"
         title="AI Mastering Online That Listens Before It Touches Anything"
-        lead="Master your music online with a real DSP engine — not a black box. Upload a track, get a mastered version back in minutes — analysis-first EQ, multiband compression, saturation, stereo imaging, and true-peak limiting, sized to what your mix actually needs rather than applied identically to everything. 1 full master is free, no card required, so you can hear the actual output before deciding anything."
+        lead="Master your music online with a real DSP engine — not a black box. Upload a track, get a mastered version back in minutes — analysis-first EQ, multiband compression, saturation, stereo imaging, and true-peak limiting, sized to what your mix actually needs rather than applied identically to everything. 1 full-length WAV master is free, no card required, so you can hear the actual output before deciding anything."
         actions={
           <>
             <Link href={CTA.signup} className="btn-primary">
@@ -207,7 +207,7 @@ export default function AiMasteringOnlinePage() {
 
       <CtaBand
         title="Hear your own track mastered"
-        body="1 full master free, no card required. Compare against your mix at matched loudness before you decide anything."
+        body="1 full-length WAV master free, no card required. Compare against your mix at matched loudness before you decide anything."
         primary={{ href: CTA.signup, label: "Master a track free" }}
         secondary={{ href: LOUDNESS_TARGETS_URL, label: "Loudness targets by genre" }}
       />

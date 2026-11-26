@@ -206,7 +206,7 @@ export const POSTS = [
       ],
       [
         "Because it's adaptive DSP rather than a one-click AI preset, it adjusts compression, EQ and limiting to your actual mix and genre instead of forcing every track to the same number. You can ",
-        { href: "/login?mode=signup", text: "master three full tracks free" },
+        { href: "/login?mode=signup", text: "try 1 full-length WAV master free" },
         ", no card required, and compare the result against your own master at matched loudness.",
       ],
       // 25 — mistakes

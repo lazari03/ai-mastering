@@ -13,12 +13,7 @@ const COUNTS = summarizeDecisions(DEMO_MASTER)?.counts || { corrections: 0, unto
 // which one is louder (louder almost always wins a quick A/B).
 const LOUDNESS_GAP_DB = DEMO.loudnessGapDb;
 
-/**
- * The homepage demo, right under the hero: the same instant A/B player
- * and waveform the real result page uses (ABMasterPlayer), on real engine
- * output (content/demoMaster.js). It used to sit in the hero's right
- * column; that spot now belongs to the upload panel.
- */
+// Published A/B example for visitors without a mix or an available genre demo.
 export default function HearTheDifference() {
   const { t } = useLanguage();
   if (!DEMO) return null;
@@ -30,23 +25,22 @@ export default function HearTheDifference() {
   ];
 
   return (
-    <section id="hear-it" className="reveal mt-20 scroll-mt-28 sm:mt-24">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center lg:gap-16 [&>*]:min-w-0">
+    <section id="hear-it" className="mt-6 scroll-mt-32 border-t border-border-subtle pt-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center lg:gap-8 [&>*]:min-w-0">
         <div>
-          <p className="eyebrow m-0">{t("hearIt.eyebrow")}</p>
-          <h2
-            className="mt-4 font-[var(--font-title)] text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] text-text-primary sm:text-[44px]"
+          <h3
+            className="m-0 font-[var(--font-title)] text-2xl font-semibold leading-tight tracking-tight text-text-primary"
             style={{ textWrap: "balance" }}
           >
             {t("hearIt.title")}
-          </h2>
-          <p className="mt-5 max-w-[46ch] text-[16px] leading-[1.7] text-text-secondary" style={{ textWrap: "pretty" }}>
+          </h3>
+          <p className="mt-2 max-w-[46ch] text-sm leading-relaxed text-text-secondary" style={{ textWrap: "pretty" }}>
             {t("hearIt.body")}
           </p>
 
-          <dl className="m-0 mt-8 max-w-[460px] divide-y divide-black/[0.07] border-y border-black/[0.07]">
+          <dl className="m-0 mt-4 max-w-[460px] divide-y divide-black/[0.07] border-y border-black/[0.07]">
             {stats.map((s) => (
-              <div key={s.label} className="flex items-baseline justify-between gap-4 py-3">
+              <div key={s.label} className="flex items-baseline justify-between gap-4 py-2">
                 <dt className="text-[11px] uppercase tracking-[0.14em] text-text-secondary">{s.label}</dt>
                 <dd className="m-0 whitespace-nowrap font-mono text-[14px] text-text-primary">
                   {s.value}

@@ -82,7 +82,7 @@ export const EXTRA_POSTS = [
       "A practical workflow is simple: finish the arrangement, mix the individual tracks, export a clean stereo WAV, audition a master, compare it at equal loudness, revise the mix if necessary, and only then commit to distribution. Keep the original mix and your chosen final master organized so you can retrace decisions.",
       [
         "Auralith Forge is a self-service mastering application, not a mixing engineer. You register, upload your own finished mix, choose your mastering workflow and audition the result. ",
-        { href: "/login?mode=signup", text: "Try three full masters free" },
+        { href: "/login?mode=signup", text: "Try 1 full-length WAV master free" },
         " and decide with your own ears whether the result suits the song.",
       ],
     ],

@@ -31,7 +31,7 @@ function confidenceLevel(value) {
  * (Song Key Finder) or "bpm" (BPM Finder). The focused value is shown
  * first and largest; everything else is still there.
  */
-export default function ChordDetector({ file, previewUrl, onMasterThisSong, onAnalysisResult, initialAnalysis = null, sourceTool = "chord_detector", focus = "chords", beforeDetect }) {
+export default function ChordDetector({ file, previewUrl, onMasterThisSong, onAnalysisResult, initialAnalysis = null, sourceTool = "chord_detector", focus = "chords", beforeDetect, resultFooter }) {
   const { t } = useLanguage();
   // initialAnalysis: a result computed elsewhere and handed off here — see
   // ChordsPanel.jsx's sessionStorage pickup for the public chord
@@ -73,16 +73,6 @@ export default function ChordDetector({ file, previewUrl, onMasterThisSong, onAn
       formData.append("file", file);
       const result = await postAnalyzeChords(formData, { onUploadProgress: setUpload });
       setAnalysis(result);
-      // Only fired when onAnalysisResult is set — that's PublicChordDetector's
-      // signal that this run happened on the public, logged-out-friendly
-      // free tool, not the in-app Chords tab (an already-authenticated,
-      // non-funnel context).
-      if (onAnalysisResult) {
-        trackEvent("free_tool_analysis_completed", { source_tool: sourceTool });
-      }
-      // Optional — only PublicChordDetector.jsx passes this, to know when
-      // to show its login/signup gate over the result. Every other caller
-      // (the in-app Chords tab) leaves it unset.
       onAnalysisResult?.(result);
     } catch (err) {
       setError(err?.message || t("chordDetector.failed"));
@@ -167,6 +157,8 @@ export default function ChordDetector({ file, previewUrl, onMasterThisSong, onAn
               <p className="m-0 text-sm leading-relaxed text-text-secondary">{t("chordDetector.noChords")}</p>
             )}
           </div>
+
+          {resultFooter}
 
           {onMasterThisSong ? (
             // The cross-sell moment — right after the answer they came for,

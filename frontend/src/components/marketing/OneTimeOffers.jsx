@@ -15,7 +15,7 @@ export default function OneTimeOffers({ source = "pricing" }) {
         {sq ? "Vetëm një këngë? Paguaj për master." : "Just one track? Pay per master."}
       </h2>
       <p className="mt-2 text-sm text-text-secondary">
-        {sq ? "Pa abonim. Pa rinovim automatik. Të disponueshme në çdo plan." : "No subscription. No automatic renewal. Available on every plan."}
+        {sq ? "Abonimi është opsional. Bli kredite kur të kesh një këngë gati për publikim." : "No mandatory subscription. Buy credits only when you release."}
       </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {[SINGLE_MASTER, STEM_SEPARATION].map((product) => (

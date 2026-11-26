@@ -11,8 +11,8 @@ import { DEMO_MASTER } from "@/content/demoMaster";
 //                    The player turns the master down by this much so the
 //                    A/B compares tone and dynamics, not volume.
 //
-// The first entry is the homepage's main demo (HearTheDifference.jsx);
-// any further entries also appear in the homepage's "more demos" grid.
+// The first entry is the homepage’s published pop example. Genre tabs
+// and dedicated genre pages select other entries by genreKey.
 export const BEFORE_AFTER_DEMOS = [
   {
     genre: "Pop",

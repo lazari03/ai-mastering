@@ -13,19 +13,16 @@ import { useLanguage } from "@/lib/i18n";
 import { useAuthStore } from "@/store/authStore";
 import { PLANS, PLAN_ORDER, BILLING_PERIODS, planPricing, localized } from "@/lib/pricing";
 import { IconCheck } from "@/components/app/icons";
-import { CTA, planSignupHref } from "@/lib/internalLinks";
-import { BEFORE_AFTER_DEMOS } from "@/lib/beforeAfterDemos";
-import BeforeAfterPlayer from "@/components/marketing/BeforeAfterPlayer";
+import { CTA, MASTERING_DROPZONE, planSignupHref } from "@/lib/internalLinks";
+import GenreAudioShowcase from "@/components/marketing/GenreAudioShowcase";
+import ReleaseFeatures from "@/components/marketing/ReleaseFeatures";
 import GenreShowcase from "@/components/marketing/GenreShowcase";
 import SectionHeading from "@/components/marketing/SectionHeading";
 import HeroQuickTry from "@/components/marketing/HeroQuickTry";
-import HearTheDifference from "@/components/marketing/HearTheDifference";
 import ServiceProviderDisclosure from "@/components/marketing/ServiceProviderDisclosure";
 import OneTimeOffers from "@/components/marketing/OneTimeOffers";
 import Testimonials from "@/components/marketing/Testimonials";
 import MasteringDecisions from "@/components/audio/MasteringDecisions";
-import LoudnessMeter from "@/components/audio/LoudnessMeter";
-import { LOUDNESS_TARGETS } from "@/content/loudnessTargets";
 import { summarizeDecisions } from "@/lib/masteringDecisions";
 import { DEMO_MASTER } from "@/content/demoMaster";
 import { STUDIO_GROUPS, loc } from "@/lib/studio";
@@ -64,7 +61,7 @@ function usePricingSectionView(ref) {
   }, [ref]);
 }
 
-const FEATURE_KEYS = ["f1", "f2", "f3", "f4", "f5", "f6"];
+const PAID_PLAN_KEYS = PLAN_ORDER.filter((key) => key !== "free");
 const STEP_KEYS = ["s1", "s2", "s3", "s4", "s5"];
 const FAQ_KEYS = ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8"];
 
@@ -130,7 +127,7 @@ export default function HomeClient() {
   return (
     <>
     <ScrollReveal />
-    <main className="mx-auto w-full max-w-[1280px] px-4 pb-32 pt-4 sm:px-6">
+    <main id="main" className="mx-auto w-full max-w-[1280px] px-4 pb-32 pt-4 sm:px-6">
       <SiteHeader />
 
       {/* Editorial Split: the type block owns the left, the real product
@@ -141,7 +138,7 @@ export default function HomeClient() {
           as a panel, rather than teaching every meter and track colour
           (several are hardcoded bg-black/NN overlays, not tokens) to
           invert for a dark backdrop. */}
-      <section id="demo" className="reveal relative -mx-4 scroll-mt-28 px-4 pb-20 pt-8 sm:-mx-6 sm:px-6 sm:pb-[4.5rem] sm:pt-16">
+      <section id="demo" className="reveal relative -mx-4 scroll-mt-28 px-4 pb-10 pt-8 sm:-mx-6 sm:px-6 sm:pb-14 sm:pt-16">
         {/* The band starts far above this section's own top edge so it
             runs up behind the floating nav island to the top of the
             page. A cream strip holding the nav, with the black starting
@@ -163,14 +160,9 @@ export default function HomeClient() {
           }}
         />
 
-        {/* Text left, the upload panel right (it replaced the demo player
-            here: trying your own track is the hero's job; hearing ours is
-            the next section's). Three grid children so that on phones the
-            order is text -> panel -> pillars, keeping the panel near the
-            top, while on desktop the panel spans both rows on the right. */}
-        <div className="relative mx-auto grid max-w-[1280px] grid-cols-1 gap-x-20 gap-y-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)] lg:items-center [&>*]:min-w-0">
+        <div className="relative mx-auto grid max-w-[1280px] grid-cols-1 gap-x-20 gap-y-7 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)] lg:items-center [&>*]:min-w-0">
           <div className="lg:col-start-1 lg:row-start-1">
-            <p className="eyebrow m-0 text-dark-text-secondary">{t("hero.eyebrow")}</p>
+            <p className="eyebrow m-0 w-fit rounded-full border border-dark-border-subtle px-3 py-2 text-dark-text-secondary">{t("hero.eyebrow")}</p>
 
             {/* Capped at 4.25rem, not the 5.75rem the type scale would
                 happily allow: above that this headline wraps to five
@@ -181,8 +173,7 @@ export default function HomeClient() {
               className="m-0 mt-5 font-[var(--font-title)] text-[clamp(2.25rem,5vw,4.25rem)] sm:mt-7 font-semibold leading-[0.98] tracking-[-0.035em] text-dark-text-primary"
               style={{ textWrap: "balance" }}
             >
-              {t("hero.title1")}
-              <span className="block text-dark-text-primary/50">{t("hero.title2")}</span>
+              {t("hero.title")}
             </h1>
 
             <p className="mt-5 max-w-[50ch] text-[15px] leading-[1.55] text-dark-text-secondary sm:mt-7 sm:text-[17px] sm:leading-[1.6]" style={{ textWrap: "pretty" }}>
@@ -191,25 +182,13 @@ export default function HomeClient() {
           </div>
 
           {/* Upload, or try the sample — no account needed. */}
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="lg:col-start-2 lg:row-start-1">
             <HeroQuickTry />
           </div>
-
-          {/* Analyze → Correct → Preserve → Verify: what the engine does,
-              instead of spec counts (presets, engines) in the hero. */}
-          <ol className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-5 border-t border-dark-border-subtle p-0 pt-9 sm:grid-cols-4 lg:col-start-1 lg:row-start-2">
-            {["analyze", "correct", "preserve", "verify"].map((k, i) => (
-              <li key={k}>
-                <p className="m-0 font-mono text-[11px] text-dark-text-secondary">{String(i + 1).padStart(2, "0")}</p>
-                <p className="m-0 mt-1.5 text-[15px] font-semibold text-dark-text-primary">{t(`hero.pillar.${k}`)}</p>
-                <p className="m-0 mt-1 text-[12px] leading-snug text-dark-text-secondary">{t(`hero.pillar.${k}.body`)}</p>
-              </li>
-            ))}
-          </ol>
         </div>
       </section>
 
-      <HearTheDifference />
+      <GenreAudioShowcase />
       {/* Publish only approved customer quotes, alongside the audio evidence. */}
       <Testimonials />
 
@@ -238,72 +217,7 @@ export default function HomeClient() {
         </div>
       </section>
 
-      {/* HearTheDifference above already plays BEFORE_AFTER_DEMOS[0] — this section
-          is for ADDITIONAL genre examples only (slice(1)), never a repeat
-          of the hero's own demo. Renders nothing at all while only one
-          demo exists (see beforeAfterDemos.js's own comment: "add more
-          entries once more real mastered pairs exist") rather than
-          duplicating it or showing an empty heading with no players. */}
-      {BEFORE_AFTER_DEMOS.length > 1 ? (
-        <section className="reveal mt-32 border-t border-border-subtle pt-20">
-          <SectionHeading eyebrow={t("demo.eyebrow")} title={t("demo.title")} subtitle={t("demo.body")} />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {BEFORE_AFTER_DEMOS.slice(1).map((demo) => {
-              // Real per-genre target, same table the DSP engine itself is
-              // built from — not a fabricated number attached to the demo.
-              const target = LOUDNESS_TARGETS.find((g) => g.genre === demo.genre.toLowerCase());
-              return (
-                <div key={demo.label}>
-                  <BeforeAfterPlayer {...demo} />
-                  {target ? (
-                    <LoudnessMeter
-                      className="mt-3"
-                      label={t("demo.target")}
-                      targetLufs={target.targetLufs}
-                    />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      <section id="features" className="reveal reveal-delay-1 mt-24 scroll-mt-28 pt-4">
-        <SectionHeading eyebrow={t("features.eyebrow")} title={t("features.title")} />
-
-        {/* Asymmetrical bento rather than six equal cards in a 3×2 grid:
-            the first and fourth entries take a double-width cell, so the
-            eye moves in a Z rather than scanning a uniform table. Every
-            span resets to a single column below md — an asymmetric grid
-            that survives to phone width is just a broken layout. */}
-        <div className="mt-10 grid grid-cols-1 gap-3 md:grid-cols-6">
-          {FEATURE_KEYS.map((k, idx) => {
-            const wide = idx === 0 || idx === 3;
-            return (
-              <article
-                key={k}
-                className={`group flex flex-col rounded-[1.75rem] bg-black/[0.035] p-7 ring-1 ring-inset ring-black/[0.05] transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-black/[0.055] sm:p-9 ${
-                  wide ? "md:col-span-4" : "md:col-span-2"
-                }`}
-              >
-                <p
-                  className="m-0 font-mono text-[11px] uppercase tracking-[0.18em] text-text-secondary"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
-                >
-                  {String(idx + 1).padStart(2, "0")} — {t(`features.${k}.eyebrow`)}
-                </p>
-                <h3 className="mt-5 font-[var(--font-title)] text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-text-primary">
-                  {t(`features.${k}.title`)}
-                </h3>
-                <p className="mt-3.5 max-w-[46ch] text-[15px] leading-[1.6] text-text-secondary" style={{ textWrap: "pretty" }}>
-                  {t(`features.${k}.body`)}
-                </p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+      <ReleaseFeatures />
 
       {/* Full-bleed background tint, not a bordered "card" — a real zone
           change reads as separation at a glance, where the hairline
@@ -344,138 +258,6 @@ export default function HomeClient() {
             </Link>
           ))}
         </div>
-      </section>
-
-      <section id="pricing" ref={pricingSectionRef} className="reveal mt-24 scroll-mt-28 pt-4">
-        <SectionHeading eyebrow={t("pricing.eyebrow")} title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
-
-        {/* Monthly / annual switch. Segmented control rather than an
-            on-off toggle: a toggle leaves "which side is which" to a
-            label the user has to read anyway, while two labelled
-            segments make the current state and the alternative both
-            visible at once. role=radiogroup (not two buttons) so it is
-            announced and arrow-key navigable as one control. */}
-        <div className="mt-10 flex flex-wrap items-center gap-4">
-          <div
-            role="radiogroup"
-            aria-label={t("pricing.billingLabel")}
-            className="inline-flex rounded-full bg-black/[0.055] p-1"
-          >
-            {BILLING_PERIODS.map((period) => (
-              <button
-                key={period}
-                type="button"
-                role="radio"
-                aria-checked={billing === period}
-                onClick={() => setBilling(period)}
-                className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                  billing === period ? "bg-bg text-text-primary shadow-[0_1px_2px_rgba(36,32,26,0.06),0_6px_16px_-8px_rgba(36,32,26,0.2)]" : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {t(`pricing.billing.${period}`)}
-              </button>
-            ))}
-          </div>
-          <span className="text-[13px] text-text-secondary">{t("pricing.annualSaving")}</span>
-        </div>
-
-        {/* Each plan is its own seated panel rather than four cells
-            sharing one hairline table. Fixed-height header and blurb
-            blocks mean the feature lists all start at the same Y across
-            columns, and the CTA is pinned to the bottom (mt-auto) so the
-            buttons form one clean line no matter how many features a
-            plan lists. */}
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PLAN_ORDER.map((key) => {
-            const plan = PLANS[key];
-            const isFeatured = key === "studio";
-            const pricingFor = planPricing(plan, billing);
-            return (
-              <div key={key} className={`bezel ${isFeatured ? "bg-text-primary/[0.08]" : ""}`}>
-                <div className="bezel-core relative flex h-full flex-col p-7 sm:p-8">
-                  {isFeatured ? (
-                    <span className="absolute right-6 top-7 rounded-full bg-text-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-bg">
-                      {t("pricing.badge")}
-                    </span>
-                  ) : null}
-
-                  <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-secondary">{plan.label}</p>
-
-                  <div className="mt-5 flex h-[52px] items-baseline gap-2">
-                    <span
-                      className="font-[var(--font-title)] text-[42px] font-semibold leading-none tracking-[-0.04em] text-text-primary"
-                      style={{ fontVariantNumeric: "tabular-nums" }}
-                    >
-                      {pricingFor.price}
-                    </span>
-                    {pricingFor.period ? <span className="text-sm text-text-secondary">{pricingFor.period}</span> : null}
-                  </div>
-
-                  {/* Fixed height whether or not a per-month line exists,
-                      so the blurb and feature list below stay on the same
-                      baseline across all four columns — and so nothing
-                      shifts vertically when the billing toggle flips. */}
-                  <p className="m-0 h-[18px] text-[12px] text-text-secondary">
-                    {pricingFor.perMonth ? t("pricing.perMonthEquivalent").replace("{price}", pricingFor.perMonth) : ""}
-                  </p>
-
-                  <p className="mt-3 h-[44px] text-[14px] leading-[1.5] text-text-secondary">{localized(plan.blurb, lang)}</p>
-
-                  <ul className="mt-6 flex flex-col gap-3">
-                    {plan.features.map((feature) => (
-                      <li key={feature.en} className="flex items-start gap-3 text-[14px] leading-[1.45] text-text-primary">
-                        <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-                          <IconCheck />
-                        </span>
-                        {localized(feature, lang)}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-auto pt-8">
-                    <Link
-                      href={planSignupHref(key, billing)}
-                      onClick={() =>
-                        handleCtaClick(key === "free" ? "pricing_free_cta" : `pricing_${key}_cta`, "homepage_pricing", {
-                          billing,
-                          item: pricingFor.item,
-                        })
-                      }
-                      className={`group flex items-center justify-between rounded-full py-2 pl-6 pr-2 text-sm font-semibold transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] ${
-                        isFeatured ? "bg-text-primary text-bg" : "bg-black/[0.055] text-text-primary"
-                      }`}
-                    >
-                      {key === "free" ? t("pricing.freeCta") : t("pricing.subCta")}
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px ${
-                          isFeatured ? "bg-bg/15" : "bg-black/[0.06]"
-                        }`}
-                      >
-                        ↗
-                      </span>
-                    </Link>
-                    {key !== "free" ? (
-                      <p className="mt-3 text-center text-[11px] text-text-secondary">{t("pricing.subReassurance")}</p>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <OneTimeOffers source="homepage_pricing" />
-
-        <Link
-          href="/ai-mastering-online"
-          className="group mt-8 inline-flex items-center gap-2 text-sm font-medium text-text-primary transition-colors hover:text-accent"
-        >
-          {t("pricing.compareLink")}
-          <span aria-hidden="true" className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1">
-            →
-          </span>
-        </Link>
       </section>
 
       <section id="how-to" className="reveal reveal-delay-2 relative mt-24 scroll-mt-28 pb-[4.5rem] pt-[4.5rem]">
@@ -531,6 +313,153 @@ export default function HomeClient() {
       </section>
 
       <GenreShowcase />
+
+      <section id="pricing" ref={pricingSectionRef} className="reveal mt-24 scroll-mt-28 pt-4">
+        <SectionHeading title={t("pricing.eyebrow")} subtitle={t("pricing.subtitle")} />
+
+        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+          <article className="bezel">
+            <div className="bezel-core flex h-full flex-col p-5 sm:p-6">
+              <h3 className="m-0 text-xl font-semibold text-text-primary">{t("pricing.previewTitle")}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t("pricing.previewBody")}</p>
+              <Link href={MASTERING_DROPZONE} className="btn-secondary btn-sm mt-auto self-start"
+                onClick={() => handleCtaClick("pricing_preview_cta", "homepage_pricing")}>
+                {t("pricing.previewCta")}
+              </Link>
+            </div>
+          </article>
+          <article className="bezel">
+            <div className="bezel-core flex h-full flex-col p-5 sm:p-6">
+              <h3 className="m-0 text-xl font-semibold text-text-primary">{t("pricing.trialTitle")}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">{t("pricing.trialBody")}</p>
+              <Link href={planSignupHref("free")} className="btn-primary btn-sm mt-auto self-start"
+                onClick={() => handleCtaClick("pricing_free_cta", "homepage_pricing")}>
+                {t("pricing.freeCta")}
+              </Link>
+            </div>
+          </article>
+        </div>
+
+        <OneTimeOffers source="homepage_pricing" />
+
+        <h3 className="mb-0 mt-10 text-xl font-semibold text-text-primary">{t("pricing.subscriptions")}</h3>
+
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <fieldset className="m-0 inline-flex rounded-full border-0 bg-black/[0.055] p-1">
+            <legend className="sr-only">{t("pricing.billingLabel")}</legend>
+            {BILLING_PERIODS.map((period) => (
+              <label key={period} className="cursor-pointer">
+                <input
+                  type="radio"
+                  name="homepage-billing"
+                  value={period}
+                  checked={billing === period}
+                  onChange={() => setBilling(period)}
+                  className="peer sr-only"
+                />
+                <span className="block rounded-full px-5 py-2 text-[13px] font-semibold text-text-secondary peer-checked:bg-bg peer-checked:text-text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                  {t(`pricing.billing.${period}`)}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <span className="text-[13px] text-text-secondary">{t("pricing.annualSaving")}</span>
+        </div>
+
+        {/* Each plan is its own seated panel rather than four cells
+            sharing one hairline table. Fixed-height header and blurb
+            blocks mean the feature lists all start at the same Y across
+            columns, and the CTA is pinned to the bottom (mt-auto) so the
+            buttons form one clean line no matter how many features a
+            plan lists. */}
+        <div className="mt-8 grid gap-3 md:grid-cols-3">
+          {PAID_PLAN_KEYS.map((key) => {
+            const plan = PLANS[key];
+            const isFeatured = key === "studio";
+            const pricingFor = planPricing(plan, billing);
+            return (
+              <div key={key} className={`bezel ${isFeatured ? "bg-text-primary/[0.08]" : ""}`}>
+                <div className="bezel-core relative flex h-full flex-col p-7 sm:p-8">
+                  {isFeatured ? (
+                    <span className="absolute right-6 top-7 rounded-full bg-text-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-bg">
+                      {t("pricing.badge")}
+                    </span>
+                  ) : null}
+
+                  <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-secondary">{plan.label}</p>
+
+                  <div className="mt-5 flex h-[52px] items-baseline gap-2">
+                    <span
+                      className="font-[var(--font-title)] text-[42px] font-semibold leading-none tracking-[-0.04em] text-text-primary"
+                      style={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {pricingFor.price}
+                    </span>
+                    {pricingFor.period ? <span className="text-sm text-text-secondary">{pricingFor.period}</span> : null}
+                  </div>
+
+                  {/* Fixed height whether or not a per-month line exists,
+                      so the blurb and feature list below stay on the same
+                      baseline across the three columns — and so nothing
+                      shifts vertically when the billing toggle flips. */}
+                  <p className="m-0 h-[18px] text-[12px] text-text-secondary">
+                    {pricingFor.perMonth ? t("pricing.perMonthEquivalent").replace("{price}", pricingFor.perMonth) : ""}
+                  </p>
+
+                  <p className="mt-3 h-[44px] text-[14px] leading-[1.5] text-text-secondary">{localized(plan.blurb, lang)}</p>
+
+                  <ul className="mt-6 flex flex-col gap-3">
+                    {plan.features.map((feature) => (
+                      <li key={feature.en} className="flex items-start gap-3 text-[14px] leading-[1.45] text-text-primary">
+                        <span className="mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+                          <IconCheck />
+                        </span>
+                        {localized(feature, lang)}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-auto pt-8">
+                    <Link
+                      href={planSignupHref(key, billing)}
+                      onClick={() =>
+                        handleCtaClick(`pricing_${key}_cta`, "homepage_pricing", {
+                          billing,
+                          item: pricingFor.item,
+                        })
+                      }
+                      className={`group flex items-center justify-between rounded-full py-2 pl-6 pr-2 text-sm font-semibold transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] ${
+                        isFeatured ? "bg-text-primary text-bg" : "bg-black/[0.055] text-text-primary"
+                      }`}
+                    >
+                      {t("pricing.subCta")}
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px ${
+                          isFeatured ? "bg-bg/15" : "bg-black/[0.06]"
+                        }`}
+                      >
+                        ↗
+                      </span>
+                    </Link>
+                    <p className="mt-3 text-center text-[11px] text-text-secondary">{t("pricing.subReassurance")}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <Link
+          href="/ai-mastering-online"
+          className="group mt-8 inline-flex items-center gap-2 text-sm font-medium text-text-primary transition-colors hover:text-accent"
+        >
+          {t("pricing.compareLink")}
+          <span aria-hidden="true" className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1">
+            →
+          </span>
+        </Link>
+      </section>
 
       <section id="faq" className="reveal mt-24 scroll-mt-28">
         <SectionHeading eyebrow={t("faq.eyebrow")} title={t("faq.title")} />

@@ -99,7 +99,7 @@ export const FEATURE_POSTS = [
       ],
       [
         "That A/B is the whole point: you hear what separation adds on your own song rather than trusting a description. You can ",
-        { href: "/login?mode=signup", text: "master three full tracks free, no card required" },
+        { href: "/login?mode=signup", text: "try 1 full-length WAV master free, no card required" },
         ", and compare stem pricing on the ",
         { href: "/pricing", text: "plans page" },
         ".",

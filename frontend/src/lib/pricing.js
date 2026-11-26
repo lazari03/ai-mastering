@@ -35,9 +35,9 @@ export const PLANS = {
     price: "€0",
     period: "",
     masterLimit: 1,
-    blurb: { en: "Try 1 full master, on the house — no card required.", sq: "Provo 1 master të plotë falas — pa kartë." },
+    blurb: { en: "Try 1 full-length WAV master free. No card required.", sq: "Provo 1 master të plotë WAV falas, pa kartë." },
     features: [
-      { en: "1 full-length master with WAV export, one-time trial", sq: "1 master të plotë me eksport WAV, provë një-herëshe" },
+      { en: "1 full-length WAV master free trial", sq: "Provë njëherëshe me 1 master të plotë WAV" },
       { en: "Unlimited 30s mastering previews", sq: "Parapamje masterizimi 30-sekondëshe pa limit" },
       { en: "Shareable download links", sq: "Lidhje shkarkimi për t'u ndarë" },
     ],

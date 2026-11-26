@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import FileDropzone from "@/components/ui/FileDropzone";
+import ToolMasteringBanner from "@/components/marketing/ToolMasteringBanner";
 import LufsMeterResult from "./LufsMeterResult";
 import ChordAuthGate from "./ChordAuthGate";
 import { useAuthStore } from "@/store/authStore";
@@ -144,6 +145,7 @@ export default function PublicLufsMeter() {
       ) : null}
 
       <LufsMeterResult analysis={analysis} method={method} />
+      {analysis ? <ToolMasteringBanner sourceTool="lufs_meter" /> : null}
 
       {analysis ? (
         <div className="mt-3 rounded-xl border border-border-subtle bg-black/[0.045] p-4 text-center">

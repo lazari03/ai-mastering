@@ -2,16 +2,10 @@ import HomeClient from "./HomeClient";
 import { buildMetadata, organizationJsonLd, websiteJsonLd, brandJsonLd, faqJsonLd, JsonLd } from "@/lib/seo";
 import { HOME_FAQ } from "@/content/homeFaq";
 
-// Title/description lead with the "free online mastering" cluster — the
-// highest-volume query family in Google Trends (Oct 2026: "free online
-// mastering", "online mastering free", "free mastering online", "free
-// mastering", "mastering online free" all at 98–100 relative interest,
-// vs 39 for "ai mastering"). Honest claim: 1 full master + unlimited
-// 30-second previews are free, no card — see content/homeFaq.js.
 export const metadata = buildMetadata({
-  title: "Free Online Mastering — Adaptive DSP Audio Mastering | Auralith Forge",
+  title: "Auralith Forge — Release-Ready Audio Mastering & Adaptive DSP",
   description:
-    "Free online mastering: 1 full master and unlimited 30-second previews, no card. An adaptive DSP engine measures your mix and fixes only what it needs.",
+    "Master your music online with Adaptive DSP that analyzes your mix before deciding what to change—and what to leave alone. Loudness-matched A/B preview, stem-aware mastering, and reference matching.",
   path: "/",
   keywords: [
     "free online mastering",

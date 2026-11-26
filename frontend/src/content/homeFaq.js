@@ -35,6 +35,6 @@ export const HOME_FAQ = [
   },
   {
     q: "What's actually free?",
-    a: `30-second mastering previews (unlimited, Standard engine), chord/key/BPM detection and the LUFS meter (unlimited, always free), and ${PRODUCT.freeMasters} full-length master${PRODUCT.freeMasters === 1 ? "" : "s"} total — a one-time trial, not renewed monthly. After that, single masters are ${SINGLE_MASTER.price} each, or subscribe: ${PLANS.indie.label} (${PLANS.indie.price}${PLANS.indie.period}), ${PLANS.studio.label} (${PLANS.studio.price}${PLANS.studio.period}) or ${PLANS.pro.label} (${PLANS.pro.price}${PLANS.pro.period}).`,
+    a: `Try a free ${PRODUCT.previewSeconds}-second gain-matched preview without an account (rate limits apply), or use the free LUFS meter and chord, key and BPM tools. A free account includes a one-time trial of ${PRODUCT.freeMasters} full-length WAV master with no credit card required. After that, single masters are ${SINGLE_MASTER.price} each, or subscribe: ${PLANS.indie.label} (${PLANS.indie.price}${PLANS.indie.period}), ${PLANS.studio.label} (${PLANS.studio.price}${PLANS.studio.period}) or ${PLANS.pro.label} (${PLANS.pro.price}${PLANS.pro.period}).`,
   },
 ];
