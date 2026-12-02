@@ -1,4 +1,9 @@
 name: Audit Polar catalog
+# Manual check that checkout works end to end up to Polar's payment page:
+# every product ID configured on the server must exist, be active, have an
+# active price, and accept a checkout. Each check opens one checkout
+# session, which is never paid and expires on its own: nothing is charged,
+# no customer or order is created, and no server file is changed.
 on:
   workflow_dispatch:
 permissions:
@@ -7,7 +12,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Read product catalog on server
+      - name: Verify configured products and open test checkouts
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -22,14 +27,35 @@ jobs:
             const env = process.env;
             if (!env.POLAR_ACCESS_TOKEN) throw new Error("Polar token missing");
             const polar = new Polar({ accessToken: env.POLAR_ACCESS_TOKEN, server: env.POLAR_ENVIRONMENT === "production" ? "production" : "sandbox" });
-            try {
-              console.log("Polar environment:", env.POLAR_ENVIRONMENT);
-              const pages = await polar.products.list({ isArchived: false, limit: 100 });
-              for await (const page of pages) {
-                for (const p of page.result.items) console.log(JSON.stringify({ id: p.id, name: p.name, key: p.metadata?.auralith_key, interval: p.recurringInterval, prices: p.prices.map(v => ({ type: v.amountType, amount: v.priceAmount, currency: v.priceCurrency, archived: v.isArchived })) }));
+            console.log("Polar environment:", env.POLAR_ENVIRONMENT || "(unset = sandbox)");
+            // Everything the site sells (CHECKOUT_ITEM_TO_PRODUCT_KEY in
+            // backend-node/src/routes/masteringRoutes.js).
+            const VARS = [
+              "POLAR_PLAN_INDIE_PRODUCT_ID", "POLAR_PLAN_STUDIO_PRODUCT_ID", "POLAR_PLAN_PRO_PRODUCT_ID",
+              "POLAR_PLAN_INDIE_ANNUAL_PRODUCT_ID", "POLAR_PLAN_STUDIO_ANNUAL_PRODUCT_ID", "POLAR_PLAN_PRO_ANNUAL_PRODUCT_ID",
+              "POLAR_SINGLE_MASTER_PRODUCT_ID", "POLAR_STEM_SEPARATION_PRODUCT_ID",
+            ];
+            let failures = 0;
+            for (const name of VARS) {
+              const id = env[name];
+              if (!id) { console.log(`FAIL ${name}: not set`); failures++; continue; }
+              try {
+                const p = await polar.products.get({ id });
+                const prices = p.prices.filter((v) => !v.isArchived).map((v) => `${v.amountType}${v.priceAmount != null ? " " + (v.priceAmount / 100).toFixed(2) + " " + (v.priceCurrency || "").toUpperCase() : ""}`);
+                if (p.isArchived || !prices.length) {
+                  console.log(`FAIL ${name}: "${p.name}" ${p.isArchived ? "is archived" : "has no active price"}`);
+                  failures++;
+                  continue;
+                }
+                const checkout = await polar.checkouts.create({ products: [id], successUrl: "https://auralithforge.app/thank-you" });
+                const ok = typeof checkout.url === "string" && checkout.url.startsWith("https://");
+                console.log(`${ok ? "OK  " : "FAIL"} ${name}: "${p.name}" ${p.recurringInterval || "one-time"} [${prices.join(", ")}] checkout ${ok ? "opens" : "returned no URL"}`);
+                if (!ok) failures++;
+              } catch (e) {
+                console.log(`FAIL ${name}: Polar HTTP ${e.statusCode || e.status || "?"} ${String(e.message || e).slice(0, 160)}`);
+                failures++;
               }
-            } catch (e) {
-              console.error("Polar catalog read failed; HTTP", e.statusCode || e.status || "unknown");
-              process.exitCode = 1;
             }
+            console.log(failures ? `${failures} product(s) cannot be bought.` : "All products can reach Polar's payment page.");
+            process.exitCode = failures ? 1 : 0;
             JS
