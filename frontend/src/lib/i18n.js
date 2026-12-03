@@ -34,6 +34,15 @@ const DICT = {
   "nav.skip": { en: "Skip to content", sq: "Kalo te përmbajtja" },
   "nav.mastering": { en: "Mastering", sq: "Masterizim" },
   "nav.freeTools": { en: "Free Studio Tools", sq: "Mjete Studio Falas" },
+  "nav.free": { en: "Free", sq: "Falas" },
+  "nav.featuredEyebrow": { en: "Start here", sq: "Fillo këtu" },
+  "nav.featuredTitle": { en: "Master a track in minutes", sq: "Masterizo një këngë në pak minuta" },
+  "nav.featuredBody": {
+    en: "Drop a mix, hear the before/after, download when it's right.",
+    sq: "Ngarko miksin, dëgjo para/pas, shkarkoje kur të jetë gati.",
+  },
+  "nav.masterTrack": { en: "Master a track", sq: "Masterizo një këngë" },
+  "nav.loudnessTargets": { en: "Loudness targets", sq: "Objektivat e zëshmërisë" },
 
   "hero.eyebrow": { en: "ADAPTIVE DSP ENGINE • ZERO OVER-COMPRESSION", sq: "MOTOR DSP ADAPTIV • PA KOMPRESIM TË TEPËRT" },
   "hero.title": { en: "Release-Ready Masters That Respect Your Mix.", sq: "Masterë gati për publikim që respektojnë miksin tënd." },
