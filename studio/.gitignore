@@ -1,0 +1,7 @@
+renders/*
+!renders/.gitkeep
+*.mp4
+*.mov
+*.wav
+*.webm
+node_modules/
