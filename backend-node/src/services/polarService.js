@@ -635,9 +635,8 @@ async function applySubscriptionEvent(event) {
       currency: sub.currency,
     });
     recordServerEvent("subscription_created", { uid, props: { plan: field, amountCents: sub.amount, currency: sub.currency } });
-    recordServerEvent("payment_succeeded", { uid, props: { plan: field, amountCents: sub.amount, currency: sub.currency, kind: "subscription" } });
-    // Paid — drop the abandoned-checkout marker so no reminder goes out.
-    clearPendingCheckout(uid, getFirestore());
+    // Cash revenue is recorded only from order.paid, not subscription state.
+    // Checkout recovery is cleared by the verified paid order.
     // Replays of subscription.created pass the check above too (same state
     // re-applied), so the Meta send carries its own once-per-id marker.
     queueMetaPurchase({ uid, polarId: sub.id, amountCents: sub.amount, currency: sub.currency, email: sub.customer?.email, contentName: productLabel(sub.productId) });
@@ -690,13 +689,21 @@ function creditFieldForProduct(productId) {
 async function applyOrderPaidEvent(event) {
   const order = event.data;
   const creditField = creditFieldForProduct(order.productId);
-  if (!creditField) return;
+  const subscriptionField = subscriptionFieldForProduct(order.productId);
+  if (!creditField && !subscriptionField) return;
   const uid = order.customer?.externalId;
   if (!uid) {
     console.warn(`Polar order.paid: no externalId on customer, skipping`, order.customerId);
     return;
   }
 
+  // Subscription renewals and initial subscription charges are both
+  // financial orders. Never grant a one-time credit for them.
+  if (subscriptionField && !creditField) {
+    await recordServerEvent("payment_succeeded", { uid, props: { order_id: order.id, plan: subscriptionField, amountCents: order.totalAmount, currency: order.currency, kind: "subscription" } });
+    await clearPendingCheckout(uid, getFirestore());
+    return;
+  }
   const db = getFirestore();
   const orderRef = db.collection("processedPolarOrders").doc(order.id);
   const userRef = userDoc(uid);
@@ -713,6 +720,9 @@ async function applyOrderPaidEvent(event) {
     return false;
   });
 
+  // Retried paid orders can repair missing analytics without granting credits again.
+  await recordServerEvent("payment_succeeded", { uid, props: { order_id: order.id, plan: creditField, amountCents: order.totalAmount, currency: order.currency, kind: "one_time" } });
+  await clearPendingCheckout(uid, getFirestore());
   if (!alreadyProcessed) {
     await announcePurchase({
       kind: "New purchase",
@@ -721,8 +731,7 @@ async function applyOrderPaidEvent(event) {
       amountCents: order.totalAmount,
       currency: order.currency,
     });
-    recordServerEvent("payment_succeeded", { uid, props: { plan: creditField, amountCents: order.totalAmount, currency: order.currency, kind: "one_time" } });
-    clearPendingCheckout(uid, getFirestore());
+
     queueMetaPurchase({ uid, polarId: order.id, amountCents: order.totalAmount, currency: order.currency, email: order.customer?.email, contentName: productLabel(order.productId) });
   }
 }
