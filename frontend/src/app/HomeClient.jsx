@@ -14,7 +14,7 @@ import { useAuthStore } from "@/store/authStore";
 import { PLANS, PLAN_ORDER, BILLING_PERIODS, planPricing, localized } from "@/lib/pricing";
 import { IconCheck } from "@/components/app/icons";
 import { CTA, MASTERING_DROPZONE, planSignupHref } from "@/lib/internalLinks";
-import GenreAudioShowcase from "@/components/marketing/GenreAudioShowcase";
+import HearTheDifference from "@/components/marketing/HearTheDifference";
 import ReleaseFeatures from "@/components/marketing/ReleaseFeatures";
 import GenreShowcase from "@/components/marketing/GenreShowcase";
 import SectionHeading from "@/components/marketing/SectionHeading";
@@ -188,7 +188,7 @@ export default function HomeClient() {
         </div>
       </section>
 
-      <GenreAudioShowcase />
+      <HearTheDifference />
       {/* Publish only approved customer quotes, alongside the audio evidence. */}
       <Testimonials />
 
