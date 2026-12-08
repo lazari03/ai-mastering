@@ -223,6 +223,7 @@ export const useMasteringStore = create((set, get) => ({
     } catch (err) {
       if (get().file !== file) return;
       const unavailable = err?.status === 501;
+      trackEvent("audio_upload_failed", { source_tool: sourceTool, file_type: file.type || "unknown", reason: unavailable ? "analysis_unavailable" : err?.code || "analysis_failed" });
       set({
         isAnalyzing: false,
         previewUnavailable: unavailable,
@@ -685,7 +686,8 @@ export const useMasteringStore = create((set, get) => ({
         processing_duration_ms: Date.now() - startedAt,
         // Server-decided (POST /master): true only on the user's first real
         // master -> Meta FirstMasterCompleted (lib/analytics.js).
-        ...(response?.first_master === true ? { first_master: true, job_id: response.job_id } : {}),
+        job_id: response?.job_id,
+        ...(response?.first_master === true ? { first_master: true } : {}),
       });
       // Funnel checkpoint distinguishing a one-and-done trial user from
       // someone who came back for a repeat master — masterQuota.used is
