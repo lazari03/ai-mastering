@@ -308,6 +308,36 @@ async function estimateSubscriptionStats() {
   return { activeSubscribers, mrr: Math.round(mrr * 100) / 100 };
 }
 
+// Job-level metrics deliberately exclude legacy events without a job ID
+// from correlation; they still contribute to authoritative event totals.
+export function summarizeMasteringJobs(events) {
+  const jobs = new Map();
+  const totals = { started: 0, completed: 0, failed: 0 };
+  const durations = [];
+  const seen = new Set();
+  for (const e of [...events].sort((a,b) => String(a.ts).localeCompare(String(b.ts)))) {
+    if (e.source !== "backend" || e.props?.preview === true) continue;
+    const stage = { master_started: "started", master_completed: "completed", master_failed: "failed" }[e.name];
+    if (!stage) continue;
+    const id = e.props?.job_id;
+    if (id) {
+      const key = JSON.stringify([id, stage]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!jobs.has(id)) jobs.set(id, {});
+      jobs.get(id)[stage] = true;
+    }
+    totals[stage]++;
+    const ms = e.props?.processing_duration_ms;
+    if (stage === "completed" && Number.isFinite(ms) && ms >= 0) durations.push(ms);
+  }
+  const resolved = [...jobs.values()].filter(j => j.started && (j.completed || j.failed));
+  const failed = resolved.filter(j => j.failed && !j.completed).length;
+  return { ...totals, correlatedJobs: jobs.size, unresolvedStarts: [...jobs.values()].filter(j => j.started && !j.completed && !j.failed).length,
+    failureRate: resolved.length ? pct(failed, resolved.length) : null,
+    avgProcessingMs: durations.length ? Math.round(durations.reduce((sum,n) => sum+n,0)/durations.length) : null };
+}
+
 export async function getOverview({ from, to, prevFrom, prevTo }) {
   const [subStats] = await Promise.all([estimateSubscriptionStats()]);
   const sessions = fetchSessionsInRange(from, to);
@@ -352,6 +382,9 @@ export async function getOverview({ from, to, prevFrom, prevTo }) {
 
   const current = summarize(sessions);
   const previous = summarize(prevSessions);
+  const jobNames = ["master_started", "master_completed", "master_failed"];
+  const masteringJobs = summarizeMasteringJobs(fetchEventsInRange(from, to, jobNames));
+  const previousJobs = summarizeMasteringJobs(fetchEventsInRange(prevFrom, prevTo, jobNames));
   const revenue = paymentEvents.reduce((sum, e) => sum + (e.props?.amountCents || 0), 0) / 100;
   const prevRevenue = prevPaymentEvents.reduce((sum, e) => sum + (e.props?.amountCents || 0), 0) / 100;
 
@@ -369,7 +402,8 @@ export async function getOverview({ from, to, prevFrom, prevTo }) {
     avgSessionSeconds: withDelta(current.avgActiveSeconds, previous.avgActiveSeconds),
     uploads: withDelta(current.uploads, previous.uploads),
     previews: withDelta(current.previews, previous.previews),
-    masters: withDelta(current.masters, previous.masters),
+    masters: withDelta(masteringJobs.completed, previousJobs.completed),
+    masteringJobs,
     pricingViews: withDelta(current.pricingViews, previous.pricingViews),
     checkoutStarts: withDelta(current.checkoutStarts, previous.checkoutStarts),
     newCustomers: withDelta(firstPayers, previousFirstPayers),
@@ -423,7 +457,15 @@ export async function getOverviewTimeseries({ from, to }) {
     const bucket = bucketFor(started);
     if (!bucket) continue;
     bucket.visitorIds.add(identityKey(s));
-    if (s.hasMastered) bucket.masters++;
+
+  }
+  const masterEvents = fetchEventsInRange(from, to, ["master_completed"]).filter(e => e.source === "backend" && e.props?.preview !== true);
+  const seenJobs = new Set();
+  for (const e of masterEvents) {
+    if (e.props?.job_id && seenJobs.has(e.props.job_id)) continue;
+    if (e.props?.job_id) seenJobs.add(e.props.job_id);
+    const bucket = buckets.get(dayKey(new Date(e.ts)));
+    if (bucket) bucket.masters++;
   }
   for (const e of paymentEvents) {
     const ts = e.ts ? new Date(e.ts) : null;
