@@ -890,7 +890,7 @@ router.post("/public/preview", publicPreviewLimiter, publicPreviewBudgetGate, pu
     recordServerEvent("public_preview_rendered", {
       // DSP props first: their genre is null when the engine didn't echo
       // its target profile, and must not hide the genre that was requested.
-      props: { ...masteringDspProps(result), genre, delivery, processing_duration_ms: Date.now() - startedAt },
+      props: { job_id: jobId, genre, delivery, processing_duration_ms: Date.now() - startedAt, ...masteringDspProps(result), },
     });
     return res.json({
       job_id: resultJobId,
@@ -912,7 +912,7 @@ router.post("/public/preview", publicPreviewLimiter, publicPreviewBudgetGate, pu
       await deleteJobFiles(jobId).catch(() => {});
     }
     const reason = normalizeMasteringFailure(error);
-    recordServerEvent("public_preview_render_failed", { props: { genre, reason } });
+    recordServerEvent("public_preview_render_failed", { props: { job_id: jobId, genre, reason, processing_duration_ms: Date.now() - startedAt } });
     if (!error?.status || error.status >= 500) console.error(`public preview failed (job ${jobId}):`, error?.message || error);
     const { status, body } = toClientError(error, { fallbackDetail: "The preview failed on our side. Please try again in a moment." });
     return res.status(status).json(body);
@@ -980,10 +980,7 @@ router.post("/master", expensiveLimiter, masterUpload, cleanupUploadsOnFinish, a
   // measure UX timing and drive the funnel's session flags; these are the
   // ground truth for "did the job actually succeed" and "why did it fail",
   // recorded from the one place that actually knows.
-  const masteringStartedAt = Date.now();
-  if (!preview) {
-    recordServerEvent("master_started", { uid: req.user.uid, props: { tier, mastering_mode: useStemSeparation ? "stems" : "standard" } });
-  }
+  // Start timing only after entitlement checks and reservation succeed.
 
   // Plans (see config/settings.js for the full list): Free = 3 Standard
   // masters one-time; Indie 15/month Standard only; Studio 50/month and
@@ -1086,6 +1083,10 @@ router.post("/master", expensiveLimiter, masterUpload, cleanupUploadsOnFinish, a
     await ledger.markProcessing(reservationId).catch((error) => console.error(`markProcessing ${reservationId} failed:`, error.message));
   }
 
+  const masteringStartedAt = Date.now();
+  if (!preview) {
+    recordServerEvent("master_started", { uid: req.user.uid, props: { job_id: jobId, tier, mastering_mode: useStemSeparation ? "stems" : "standard" } });
+  }
   try {
     const tags = JSON.parse(req.body.tags || "[]");
     const tweaks = JSON.parse(req.body.tweaks || "{}");
@@ -1269,6 +1270,7 @@ router.post("/master", expensiveLimiter, masterUpload, cleanupUploadsOnFinish, a
       recordServerEvent("master_completed", {
         uid: req.user.uid,
         props: {
+          job_id: jobId,
           tier,
           mastering_mode: useStemSeparation ? "stems" : "standard",
           processing_duration_ms: Date.now() - masteringStartedAt,
@@ -1324,6 +1326,7 @@ router.post("/master", expensiveLimiter, masterUpload, cleanupUploadsOnFinish, a
       recordServerEvent("master_failed", {
         uid: req.user.uid,
         props: {
+          job_id: jobId,
           tier,
           mastering_mode: useStemSeparation ? "stems" : "standard",
           processing_duration_ms: Date.now() - masteringStartedAt,
