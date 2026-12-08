@@ -202,3 +202,44 @@ test("funnel event names are accepted by the ingest allowlist and none are serve
     assert.equal(analytics.SERVER_ONLY_EVENT_NAMES.has(name), false, name);
   }
 });
+
+
+test("server analytics deduplicates repeated paid orders without collapsing separate orders", async () => {
+  analytics._setFirestoreForTests(createFakeFirestore());
+  const uid = `payer-${uuid()}`;
+  const orderId = uuid();
+  const props = { order_id: orderId, amountCents: 299, currency: "EUR" };
+  await Promise.all([analytics.recordServerEvent("payment_succeeded", { uid, props }), analytics.recordServerEvent("payment_succeeded", { uid, props })]);
+  await analytics.recordServerEvent("payment_succeeded", { uid, props: { ...props, order_id: uuid() } });
+  assert.equal(analyticsDb.prepare("SELECT COUNT(*) AS n FROM analytics_events WHERE uid = ? AND name = 'payment_succeeded'").get(uid).n, 2);
+});
+
+test("free-tool analysis never flags a mastering upload", () => {
+  assert.equal(analytics.sessionFlagsForEvent("free_tool_analysis_completed", { input: "upload" }).has_uploaded, undefined);
+  assert.equal(analytics.sessionFlagsForEvent("audio_upload_completed").has_uploaded, 1);
+});
+
+test("strict funnel counts ordered unique journeys and separately reports direct reach", async () => {
+  const { buildSequentialFunnel } = await import("../analyticsQueryService.js");
+  const sessions = [{ sessionId: "a", uid: "u1" }, { sessionId: "b", uid: "u1" }, { sessionId: "c", uid: "u2" }];
+  const event = (sessionId, name, i, source = "frontend") => ({ sessionId, name, source, ts: new Date(i * 1000).toISOString() });
+  const events = [event("a", "audio_upload_completed", 1), event("b", "public_preview_completed", 2), event("b", "signup_completed", 3), event("c", "signup_completed", 4), event("c", "payment_succeeded", 5, "backend")];
+  const steps = buildSequentialFunnel(sessions, events);
+  assert.equal(steps[0].count, 2);
+  assert.equal(steps.find(s => s.key === "signup").count, 1);
+  assert.equal(steps.find(s => s.key === "signup").reached, 2);
+  assert.equal(steps.find(s => s.key === "paid").count, 0);
+  assert.equal(steps.find(s => s.key === "paid").reached, 1);
+});
+
+test("mastering diagnostics deduplicate renders and distinguish unresolved starts from failures", async () => {
+  const { summarizeMasteringJobs } = await import("../analyticsQueryService.js");
+  const e = (name, job_id, ms, source = "backend") => ({ name, source, ts: "2026-12-08T00:00:00Z", props: { job_id, processing_duration_ms: ms } });
+  const metrics = summarizeMasteringJobs([e("master_started","a"), e("master_completed","a",2000), e("master_completed","a",2000), e("master_completed","a",2000,"frontend"), e("master_started","b"), e("master_failed","b",3000), e("master_started","c")]);
+  assert.equal(metrics.started, 3);
+  assert.equal(metrics.completed, 1);
+  assert.equal(metrics.failed, 1);
+  assert.equal(metrics.failureRate, 50);
+  assert.equal(metrics.unresolvedStarts, 1);
+  assert.equal(metrics.avgProcessingMs, 2000);
+});
