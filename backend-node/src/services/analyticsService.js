@@ -576,7 +576,7 @@ export async function ingestBatch({ visitorId, sessionId, uid, ua, ip, country: 
 // the funnel on the session that led to them. The browser's own
 // signup_completed/begin_checkout can be lost (closed tab, blocked script);
 // these are the authoritative copies.
-const SESSION_ATTRIBUTED_SERVER_EVENTS = new Set(["payment_succeeded", "sign_up", "checkout_started"]);
+const SESSION_ATTRIBUTED_SERVER_EVENTS = new Set(["payment_succeeded", "sign_up", "checkout_started", "checkout_failed", "master_started", "master_completed", "master_failed"]);
 
 export async function recordServerEvent(name, { uid = null, sessionId = null, visitorId = null, props = {} } = {}) {
   try {
@@ -593,6 +593,17 @@ export async function recordServerEvent(name, { uid = null, sessionId = null, vi
         sessionId = row.session_id;
         visitorId = visitorId || row.visitor_id;
       }
+    }
+    // Stable provider/order and render identifiers make webhook retries
+    // and duplicate server events harmless without collapsing distinct jobs.
+    const dedupeKey = name === "payment_succeeded" ? props.order_id :
+      ["master_started", "master_completed", "master_failed", "public_preview_rendered", "public_preview_render_failed"].includes(name) ? props.job_id : null;
+    if (typeof dedupeKey === "string" && dedupeKey.length > 0) {
+      const property = name === "payment_succeeded" ? "$.order_id" : "$.job_id";
+      const duplicate = analyticsDb.prepare(
+        "SELECT 1 FROM analytics_events WHERE name = ? AND source = 'backend' AND json_extract(props_json, ?) = ? LIMIT 1"
+      ).get(name, property, dedupeKey);
+      if (duplicate) return;
     }
     insertEventStmt.run({
       sessionId,
