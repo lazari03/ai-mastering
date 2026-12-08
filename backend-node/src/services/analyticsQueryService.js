@@ -97,7 +97,7 @@ function eventFromRow(row) {
 // distinct people" tally collapses them). Anonymous traffic has no uid
 // yet, so it falls back to visitorId exactly as before.
 function identityKey(record) {
-  return record.uid || record.visitorId;
+  return record.uid ? `uid:${record.uid}` : record.visitorId ? `visitor:${record.visitorId}` : null;
 }
 
 // Organic = arrived via a search engine's own results, not a paid click or
@@ -178,7 +178,20 @@ export function resolveRange({ preset, from, to }) {
 // exact — no date parsing needed on the SQLite side at all.
 function fetchSessionsInRange(from, to) {
   const rows = db().prepare("SELECT * FROM analytics_sessions WHERE started_at >= ? AND started_at < ?").all(from.toISOString(), to.toISOString());
-  return rows.map(sessionFromRow);
+  // Link historical anonymous sessions only when this browser has a single
+  // observed account. Never collapse two known accounts on a shared browser.
+  const links = db().prepare(`SELECT visitor_id, MIN(uid) AS uid
+    FROM (SELECT visitor_id, uid FROM analytics_visitors WHERE uid IS NOT NULL AND uid != ''
+          UNION SELECT visitor_id, uid FROM analytics_sessions WHERE uid IS NOT NULL AND uid != '')
+    GROUP BY visitor_id HAVING COUNT(DISTINCT uid) = 1`).all();
+  const byVisitor = new Map(links.map((row) => [row.visitor_id, row.uid]));
+  const sessions = rows.map(sessionFromRow).map((session) => ({
+    ...session, uid: session.uid || byVisitor.get(session.visitorId) || null,
+  }));
+  // A historical free-tool flag is not evidence of a mastering upload.
+  const ids = new Set(fetchEventsInRange(from, to, ["audio_upload_completed", "public_preview_started"])
+    .map((e) => e.sessionId).filter(Boolean));
+  return sessions.map((session) => ({ ...session, hasUploaded: ids.has(session.sessionId) }));
 }
 
 // Name filtering happens in SQL (idx_events_name_ts), not after loading
@@ -312,11 +325,20 @@ export async function getOverview({ from, to, prevFrom, prevTo }) {
   const signupCount = fetchEventsInRange(from, to, ["sign_up"]).length;
   const prevSignupCount = fetchEventsInRange(prevFrom, prevTo, ["sign_up"]).length;
 
-  const summarize = (list) => ({
+  const summarize = (list) => {
+    const visitors = new Set(list.map(identityKey).filter(Boolean));
+    const newVisitors = new Set(list.filter((s) => s.isNewVisitor).map(identityKey).filter(Boolean));
+    const unique = (predicate) => new Set(list.filter(predicate).map(identityKey).filter(Boolean)).size;
+    return {
     sessions: list.length,
-    visitors: new Set(list.map(identityKey)).size,
-    newVisitors: list.filter((s) => s.isNewVisitor).length,
-    returningVisitors: list.filter((s) => !s.isNewVisitor).length,
+    visitors: visitors.size,
+    newVisitors: newVisitors.size,
+    returningVisitors: visitors.size - newVisitors.size,
+    uniqueUploads: unique((s) => s.hasUploaded),
+    uniquePreviews: unique((s) => s.hasPreviewed),
+    uniqueSignups: unique((s) => s.hasSignedUp),
+    uniqueMasters: unique((s) => s.hasMastered),
+    uniquePaid: unique((s) => s.hasPaid),
     uploads: list.filter((s) => s.hasUploaded).length,
     masters: list.filter((s) => s.hasMastered).length,
     pricingViews: list.filter((s) => s.hasViewedPricing).length,
@@ -325,7 +347,8 @@ export async function getOverview({ from, to, prevFrom, prevTo }) {
     previews: list.filter((s) => s.hasPreviewed).length,
     signups: list.filter((s) => s.hasSignedUp).length,
     avgActiveSeconds: list.length ? Math.round(list.reduce((sum, s) => sum + (s.activeMs || 0), 0) / list.length / 1000) : 0,
-  });
+    };
+  };
 
   const current = summarize(sessions);
   const previous = summarize(prevSessions);
@@ -360,15 +383,13 @@ export async function getOverview({ from, to, prevFrom, prevTo }) {
     sharesCreated: shareEvents.length,
     downloadsCompleted: downloadEvents.length,
     errorCount: errorEvents.length,
-    // Session-based on both sides: the upload/master/paid counts are
-    // sessions, so dividing them by unique visitors mixed units and could
-    // exceed 100% (one visitor, three sessions, three uploads).
+    // Visitor conversion uses distinct identities on both sides.
     conversion: {
-      visitorToUpload: pct(current.uploads, current.sessions),
-      visitorToPreview: pct(current.previews, current.sessions),
-      visitorToSignup: pct(current.signups, current.sessions),
-      visitorToMaster: pct(current.masters, current.sessions),
-      visitorToPaid: withDelta(pct(current.paid, current.sessions), pct(previous.paid, previous.sessions)),
+      visitorToUpload: pct(current.uniqueUploads, current.visitors),
+      visitorToPreview: pct(current.uniquePreviews, current.visitors),
+      visitorToSignup: pct(current.uniqueSignups, current.visitors),
+      visitorToMaster: pct(current.uniqueMasters, current.visitors),
+      visitorToPaid: withDelta(pct(current.uniquePaid, current.visitors), pct(previous.uniquePaid, previous.visitors)),
       // A completed checkout must belong to a session that initiated one;
       // unrelated late payments must not inflate conversion above 100%.
       checkoutToPaid: pct(sessions.filter((s) => s.hasStartedCheckout && s.hasPaid).length, current.checkoutStarts),
@@ -420,30 +441,51 @@ export async function getOverviewTimeseries({ from, to }) {
   }));
 }
 
-export async function getFunnel({ from, to, filters }) {
-  const sessions = applySessionFilters(fetchSessionsInRange(from, to), filters);
-  const visitors = sessions.length;
-  const count = (pred) => sessions.filter(pred).length;
-  // Order follows the product flow since 2026-10-28: a visitor adds their
-  // own track, hears a free 30 s preview (no account needed), signs up,
-  // then gets a full master. Sessions are counted per step independently
-  // (a session can sign up without previewing), so a later step can
-  // exceed an earlier one — that is information, not a bug.
-  const steps = [
-    { key: "visitors", label: "Visitors", count: visitors },
-    { key: "upload", label: "Added Own Track", count: count((s) => s.hasUploaded) },
-    { key: "preview", label: "Heard Preview", count: count((s) => s.hasPreviewed) },
-    { key: "signup", label: "Signed Up", count: count((s) => s.hasSignedUp) },
-    { key: "master", label: "Full Master Completed", count: count((s) => s.hasMastered) },
-    { key: "pricing", label: "Pricing Viewed", count: count((s) => s.hasViewedPricing) },
-    { key: "checkout", label: "Checkout Started", count: count((s) => s.hasStartedCheckout) },
-    { key: "paid", label: "Paid", count: count((s) => s.hasPaid) },
+// Strict preview-led acquisition path. Independent reach is exposed too,
+// because direct purchases and returning customers legitimately skip steps.
+export function buildSequentialFunnel(sessions, events) {
+  const sessionKeys = new Map(sessions.map((s) => [s.sessionId, identityKey(s)]));
+  const visitors = new Set([...sessionKeys.values()].filter(Boolean));
+  const definitions = [
+    { key: "upload", label: "Added Own Track", matches: (e) => ["audio_upload_completed", "public_preview_started"].includes(e.name) },
+    { key: "preview", label: "Preview Generated", matches: (e) => e.name === "public_preview_completed" || e.name === "public_preview_rendered" || (e.name === "master_completed" && e.props?.preview === true) },
+    { key: "signup", label: "Signed Up", matches: (e) => e.name === "sign_up" || e.name === "signup_completed" },
+    { key: "master", label: "Full Master Completed", matches: (e) => e.name === "master_completed" && e.source === "backend" && e.props?.preview !== true },
+    { key: "pricing", label: "Pricing Viewed", matches: (e) => ["pricing_view", "pricing_viewed"].includes(e.name) },
+    { key: "checkout", label: "Checkout Started", matches: (e) => ["checkout_started", "begin_checkout"].includes(e.name) },
+    { key: "paid", label: "Paid", matches: (e) => e.name === "payment_succeeded" && e.source === "backend" },
   ];
+  const progress = new Map();
+  const reach = definitions.map(() => new Set());
+  const ordered = [...events].sort((a, b) => String(a.ts).localeCompare(String(b.ts)) || Number(a.id || 0) - Number(b.id || 0));
+  for (const event of ordered) {
+    const key = sessionKeys.get(event.sessionId);
+    if (!key) continue;
+    const index = definitions.findIndex((definition) => definition.matches(event));
+    if (index < 0) continue;
+    reach[index].add(key);
+    if (index === (progress.get(key) || 0)) progress.set(key, index + 1);
+  }
+  const steps = [{ key: "visitors", label: "Visitors", count: visitors.size, reached: visitors.size },
+    ...definitions.map(({ key, label }, index) => ({
+      key, label, reached: reach[index].size,
+      count: [...progress.values()].filter((n) => n > index).length,
+    }))];
   return steps.map((step, i) => ({
     ...step,
-    conversionFromPrevious: i === 0 ? 100 : pct(step.count, steps[i - 1].count),
-    conversionFromVisitors: pct(step.count, visitors),
+    conversionFromPrevious: i === 0 ? (visitors.size ? 100 : 0) : pct(step.count, steps[i - 1].count),
+    conversionFromVisitors: pct(step.count, visitors.size),
   }));
+}
+
+export async function getFunnel({ from, to, filters }) {
+  const sessions = applySessionFilters(fetchSessionsInRange(from, to), filters);
+  const events = fetchEventsInRange(from, to, [
+    "audio_upload_completed", "public_preview_started", "public_preview_completed",
+    "public_preview_rendered", "master_completed", "sign_up", "signup_completed",
+    "pricing_view", "pricing_viewed", "checkout_started", "begin_checkout", "payment_succeeded",
+  ]);
+  return buildSequentialFunnel(sessions, events);
 }
 
 function sourceKeyFor(session) {
