@@ -44,11 +44,11 @@ const DICT = {
   "nav.masterTrack": { en: "Master a track", sq: "Masterizo një këngë" },
   "nav.loudnessTargets": { en: "Loudness targets", sq: "Objektivat e zëshmërisë" },
 
-  "hero.eyebrow": { en: "ADAPTIVE DSP ENGINE • ZERO OVER-COMPRESSION", sq: "MOTOR DSP ADAPTIV • PA KOMPRESIM TË TEPËRT" },
-  "hero.title": { en: "Release-Ready Masters That Respect Your Mix.", sq: "Masterë gati për publikim që respektojnë miksin tënd." },
+  "hero.eyebrow": { en: "ONLINE MUSIC MASTERING • FREE PREVIEW", sq: "MASTERIZIM ONLINE • PARAPAMJE FALAS" },
+  "hero.title": { en: "Master your music. Hear the difference before you pay.", sq: "Masterizo muzikën tënde. Dëgjo ndryshimin para se të paguash." },
   "hero.body": {
-    en: "Auralith analyzes your mix before deciding what to change—and what to leave alone. Get transparent, loudness-matched A/B previews in 30 seconds with zero account required.",
-    sq: "Auralith analizon miksin tënd para se të vendosë çfarë të ndryshojë dhe çfarë të lërë të paprekur. Dëgjo parapamje A/B me volum të barazuar në 30 sekonda, pa hapur llogari.",
+    en: "Get clarity, punch and release-ready loudness while preserving your mix. Compare your original and mastered track for free, without an account. Single-track mastering from €2.99, no subscription required.",
+    sq: "Fito qartësi, dinamikë dhe volum gati për publikim, duke ruajtur miksin tënd. Krahaso këngën origjinale me masterin falas, pa llogari. Masterizim nga 2,99 € për këngë, pa abonim të detyrueshëm.",
   },
   "heroTry.privacy": {
     en: "Your unreleased tracks stay private — audio files are permanently deleted 48 hours after creation.",
