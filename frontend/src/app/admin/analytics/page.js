@@ -117,6 +117,17 @@ export default function AdminOverviewPage() {
             <div className="mt-2 flex gap-3 text-[11px]"><Link className="text-brass hover:underline" href="/admin/analytics/errors">Errors →</Link><Link className="text-brass hover:underline" href="/admin/analytics/sales">Sales →</Link></div>
           </div>
         </div>
+        {data.masteringJobs ? <Section title="Mastering reliability" href="/admin/analytics/errors" linkLabel="Investigate failures">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            <Metric label="Render starts" value={number(data.masteringJobs.started)} />
+            <Metric label="Completed renders" value={number(data.masteringJobs.completed)} />
+            <Metric label="Failed renders" value={number(data.masteringJobs.failed)} />
+            <Metric label="Unresolved starts" value={number(data.masteringJobs.unresolvedStarts)} help="Correlated starts without a terminal event in this date range; not necessarily abandoned." />
+            <Metric label="Job failure rate" value={data.masteringJobs.failureRate == null ? "N/A" : `${number(data.masteringJobs.failureRate)}%`} help="Resolved jobs with both a start and a terminal outcome in this range." />
+            <Metric label="Average render time" value={data.masteringJobs.avgProcessingMs == null ? "N/A" : `${number(data.masteringJobs.avgProcessingMs / 1000)}s`} />
+          </div>
+          <p className="m-0 mt-2 text-[10px] text-zinc-500">Server-observed renders. Historical records without job identifiers cannot be correlated.</p>
+        </Section> : null}
         {currencies.length > 1 ? <p className="m-0 text-[11px] text-zinc-400">{t("admin.overview.currencyBreakdown")}: {currencies.map((r) => amount(r.amount, r.currency)).join(" · ")}</p> : null}
         <div className="grid gap-3 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-3"><Section title={t("admin.overview.trendTitle")} href="/admin/analytics/acquisition" linkLabel={t("admin.overview.viewDetails")}>
