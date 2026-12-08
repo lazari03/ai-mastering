@@ -312,7 +312,7 @@ async function isAdminUid(uid) {
 export function sessionFlagsForEvent(name, props = {}) {
   const flags = {};
   if (name === "audio_upload_completed" || name === "public_preview_started") flags.has_uploaded = 1;
-  if (name === "free_tool_analysis_completed" && props?.input !== "sample") flags.has_uploaded = 1;
+  // Free-tool analysis is not a mastering upload.
   if (name === "analysis_completed") flags.has_analyzed = 1;
   if (name === "master_completed") {
     if (props?.preview === true) flags.has_previewed = 1;
