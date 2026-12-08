@@ -60,6 +60,10 @@ progress.md
 # memory carries only an embargoed summary until the fix is deployed.
 docs/agent-reports/SECURITY_REPORT.md
 !.claude/agents/*.md
+# Creative studio rules, strategy, storyboards, reviews and run logs are
+# persistent state for the scheduled Instagram task.
+!studio/**/*.md
+!studio/*.md
 !.claude/knowledge/*.md
 !.claude/workflows/*.md
 
