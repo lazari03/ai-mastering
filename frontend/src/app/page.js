@@ -3,9 +3,9 @@ import { buildMetadata, organizationJsonLd, websiteJsonLd, brandJsonLd, faqJsonL
 import { HOME_FAQ } from "@/content/homeFaq";
 
 export const metadata = buildMetadata({
-  title: "Auralith Forge — Release-Ready Audio Mastering & Adaptive DSP",
+  title: "Online Music Mastering — Free Preview | Auralith Forge",
   description:
-    "Master your music online with Adaptive DSP that analyzes your mix before deciding what to change—and what to leave alone. Loudness-matched A/B preview, stem-aware mastering, and reference matching.",
+    "Master your song online, compare the original and mastered audio for free, and get a release-ready WAV. Single-track mastering from €2.99. No subscription required.",
   path: "/",
   keywords: [
     "free online mastering",
