@@ -120,7 +120,10 @@ export default function PublicPreviewPlayer({ originalFile, previewUrl, startSec
         onEnded={() => setPlaying(false)}
       />
 
-      <div className="flex items-center gap-3">
+      {/* Wraps on narrow phones: play + Before/After + "0:00 / 0:30" need
+          ~300px, but the card is only ~280px wide at a 390px viewport. The
+          time label then drops to its own line, still right-aligned. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
         <button
           type="button"
           onClick={togglePlay}
@@ -129,20 +132,20 @@ export default function PublicPreviewPlayer({ originalFile, previewUrl, startSec
         >
           <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
         </button>
-        <div className="inline-flex rounded-full bg-black/[0.06] p-1 text-[12px] font-semibold" role="group" aria-label={t("publicPreview.compare")}>
+        <div className="inline-flex shrink-0 rounded-full bg-black/[0.06] p-1 text-[12px] font-semibold" role="group" aria-label={t("publicPreview.compare")}>
           {["before", "after"].map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => swap(key)}
               aria-pressed={mode === key}
-              className={`rounded-full px-3.5 py-1.5 transition ${mode === key ? "bg-text-primary text-bg" : "text-text-secondary hover:text-text-primary"}`}
+              className={`rounded-full px-3 py-1.5 transition sm:px-3.5 ${mode === key ? "bg-text-primary text-bg" : "text-text-secondary hover:text-text-primary"}`}
             >
               {t(key === "after" ? "publicPreview.after" : "publicPreview.before")}
             </button>
           ))}
         </div>
-        <span className="ml-auto whitespace-nowrap font-mono text-[11px] text-text-secondary">
+        <span className="ml-auto whitespace-nowrap font-mono text-[11px] tabular-nums text-text-secondary">
           {formatTime(time)} / {formatTime(duration)}
         </span>
       </div>
