@@ -27,7 +27,10 @@ const session = (sessionId) => analyticsDb.prepare("SELECT * FROM analytics_sess
 
 test("sessionFlagsForEvent: the demo sample is not an upload, the visitor's own file is", () => {
   assert.deepEqual(analytics.sessionFlagsForEvent("free_tool_analysis_completed", { input: "sample" }), {});
-  assert.equal(analytics.sessionFlagsForEvent("free_tool_analysis_completed", { input: "upload", method: "browser" }).has_uploaded, 1);
+  // A free-tool analysis (even of the visitor's own file) is not a mastering
+  // upload — only the master console's audio_upload_completed is.
+  assert.deepEqual(analytics.sessionFlagsForEvent("free_tool_analysis_completed", { input: "upload", method: "browser" }), {});
+  assert.equal(analytics.sessionFlagsForEvent("audio_upload_completed", {}).has_uploaded, 1);
   assert.equal(analytics.sessionFlagsForEvent("public_preview_started", {}).has_uploaded, 1);
 });
 
@@ -93,6 +96,29 @@ test("a signed-out preview session lands on the preview step, not the master ste
 });
 
 test("getFunnel reports upload → preview → signup → master in product order", async () => {
+  // The funnel is strictly sequential: `count` only includes a session that
+  // went upload → preview → signup in order, so seed one that does.
+  const ordered = { visitorId: uuid(), sessionId: uuid() };
+  await analytics.ingestBatch({
+    ...ordered,
+    uid: null,
+    ua: UA,
+    isNewSession: true,
+    context: {},
+    events: [
+      { name: "page_view", path: "/" },
+      { name: "public_preview_started", props: {} },
+      { name: "public_preview_completed", props: {} },
+    ],
+  });
+  await analytics.ingestBatch({
+    ...ordered,
+    uid: "user-ordered-funnel",
+    ua: UA,
+    isNewSession: false,
+    context: {},
+    events: [{ name: "signup_completed", props: { method: "password" } }],
+  });
   const now = new Date();
   const steps = await query.getFunnel({ from: new Date(now.getTime() - 60 * 60 * 1000), to: new Date(now.getTime() + 60 * 1000), filters: {} });
   assert.deepEqual(
@@ -101,7 +127,12 @@ test("getFunnel reports upload → preview → signup → master in product orde
   );
   const byKey = Object.fromEntries(steps.map((s) => [s.key, s.count]));
   assert.ok(byKey.preview >= 1);
+  assert.ok(byKey.upload >= 1);
   assert.ok(byKey.signup >= 1);
+  // Strict count can never exceed independent reach, nor the previous step.
+  const reached = Object.fromEntries(steps.map((s) => [s.key, s.reached]));
+  assert.ok(reached.signup >= byKey.signup);
+  assert.ok(byKey.signup <= byKey.preview && byKey.preview <= byKey.upload);
 });
 
 test("a server-observed checkout_started lights up the uid's latest session", async () => {
