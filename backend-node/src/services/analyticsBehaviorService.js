@@ -260,6 +260,8 @@ export async function getBehavior({ from, to }) {
       activeMs: s.active_ms || 0,
       startedAt: s.started_at,
       engaged: pageViews >= 2 || (s.active_ms || 0) >= ENGAGED_ACTIVE_MS || actions.some((e) => e.name !== "free_tool_opened"),
+      triedTool: names.has("free_tool_analysis_completed"),
+      triedUpload: names.has("audio_upload_started") || names.has("master_started") || Boolean(s.has_uploaded),
       tried: names.has("audio_upload_started") || names.has("free_tool_analysis_completed") || names.has("master_started") || Boolean(s.has_uploaded),
       mastered: Boolean(s.has_mastered) || realMaster,
       downloaded: names.has("download_completed"),
@@ -284,6 +286,24 @@ export async function getBehavior({ from, to }) {
     { key: "mastered", label: "Completed a master", test: (s) => s.mastered },
     { key: "downloaded", label: "Downloaded the master", test: (s) => s.downloaded },
   ]);
+  // "Tried" mixes people who only ran a free meter (may never want a master)
+  // with people who put a track into the master console. Split into mutually
+  // exclusive groups so the "tried -> mastered" drop can be read per intent.
+  const triedBreakdown = [
+    { key: "upload", label: "Uploaded audio to master", test: (s) => s.triedUpload },
+    { key: "tool_only", label: "Used a free tool only", test: (s) => s.triedTool && !s.triedUpload },
+  ].map(({ key, label, test }) => {
+    const group = sessions.filter(test);
+    const mastered = group.filter((s) => s.mastered).length;
+    return {
+      key,
+      label,
+      sessions: group.length,
+      mastered,
+      masterRate: rate(mastered, group.length),
+      dropPct: group.length ? rate(group.length - mastered, group.length) : 0,
+    };
+  });
   const purchaseJourney = nestedJourney(sessions, [
     { key: "pricing", label: "Viewed pricing", test: (s) => s.pricing },
     { key: "checkout", label: "Started checkout", test: (s) => s.checkout },
@@ -396,6 +416,7 @@ export async function getBehavior({ from, to }) {
     range: { from, to },
     sample: { sessions: total, visitors, enough: total >= MIN_SESSIONS_FOR_INSIGHTS, minSessions: MIN_SESSIONS_FOR_INSIGHTS },
     productJourney,
+    triedBreakdown,
     purchaseJourney,
     engagement: {
       bounceRate: rate(bounced.length, total),

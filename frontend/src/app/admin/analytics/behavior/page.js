@@ -127,6 +127,21 @@ export default function AdminBehaviorPage() {
           <div className="grid gap-5 lg:grid-cols-2">
             <Panel title="Product journey" hint="Each step counts only sessions that also reached the step before it.">
               <Journey steps={data.productJourney} />
+              {data.triedBreakdown?.length ? (
+                <div className="mt-5 border-t border-white/10 pt-4">
+                  <p className="m-0 mb-2 text-xs text-zinc-500">Who tried, and how many of them finished a master</p>
+                  <ul className="m-0 list-none space-y-1.5 p-0 text-sm">
+                    {data.triedBreakdown.map((g) => (
+                      <li key={g.key} className="flex items-baseline justify-between gap-3">
+                        <span className="text-zinc-200">{g.label}</span>
+                        <span className="shrink-0 font-mono text-zinc-300">
+                          {g.mastered}/{g.sessions} <span className="text-zinc-500">· {g.masterRate}% mastered</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </Panel>
             <Panel title="Purchase journey">
               <Journey steps={data.purchaseJourney} />
