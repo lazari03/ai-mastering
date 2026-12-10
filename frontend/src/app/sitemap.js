@@ -60,6 +60,7 @@ export default function sitemap() {
     { path: "/lufs-meter", priority: 0.8, changeFrequency: "monthly" },
     { path: "/tools", priority: 0.6, changeFrequency: "monthly" },
     { path: "/pricing", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/about", priority: 0.5, changeFrequency: "yearly" },
     // Reference content rather than a landing page — priority matches the
     // genre pages because informational pages that answer a question
     // outright are what earn citations and inbound links.

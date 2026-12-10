@@ -66,6 +66,7 @@ export default function Footer() {
             <FooterLink href="/ai-mastering-online">{t("footer.link.aiMasteringOnline")}</FooterLink>
             <FooterLink href="/tools">{t("footer.link.allTools")}</FooterLink>
             <FooterLink href="/pricing">{t("footer.link.pricing")}</FooterLink>
+            <FooterLink href="/about">{t("footer.link.about")}</FooterLink>
             <FooterLink href="/login?mode=signup">{t("footer.link.openApp")}</FooterLink>
           </Column>
 

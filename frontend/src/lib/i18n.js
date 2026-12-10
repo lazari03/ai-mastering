@@ -376,6 +376,7 @@ const DICT = {
   "login.sessionExpired": { en: "You were signed out after 24 hours of inactivity — sign in again to continue.", sq: "U çkyçe pas 24 orësh pa aktivitet — hyr sërish për të vazhduar." },
 
   "footer.legal.terms": { en: "Terms & Conditions", sq: "Kushtet e Përdorimit" },
+  "footer.link.about": { en: "About", sq: "Rreth nesh" },
   "footer.legal.privacy": { en: "Privacy Policy", sq: "Politika e Privatësisë" },
   "footer.legal.refund": { en: "Refund Policy", sq: "Politika e Rimbursimit" },
 

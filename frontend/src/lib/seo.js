@@ -131,13 +131,47 @@ export function websiteJsonLd() {
   };
 }
 
+// Official profiles that belong to the brand (X, GitHub, LinkedIn, Product
+// Hunt, ...), comma-separated in NEXT_PUBLIC_SOCIAL_PROFILES. Empty until
+// real profiles exist — never guessed. They feed Organization.sameAs, which
+// is how search engines connect this domain to the rest of the brand's web
+// presence (Knowledge Graph entity matching), and the About page's visible
+// "Official profiles" list.
+export const SOCIAL_PROFILES = (process.env.NEXT_PUBLIC_SOCIAL_PROFILES || "")
+  .split(",")
+  .map((u) => u.trim())
+  .filter((u) => /^https:\/\//.test(u));
+
+export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
+
 export function brandJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": ORGANIZATION_ID,
     name: SITE_NAME,
+    alternateName: ["Auralith"],
     url: `${SITE_URL}/`,
     logo: `${SITE_URL}/icon.svg`,
+    description: DEFAULT_DESCRIPTION,
+    ...(SOCIAL_PROFILES.length ? { sameAs: SOCIAL_PROFILES } : {}),
+  };
+}
+
+// The entity home: an AboutPage whose main entity is the site-wide
+// Organization (same @id), so the About page and the homepage's brand
+// markup resolve to one entity rather than two.
+export function aboutPageJsonLd({ path = "/about", name, description }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    "@id": `${SITE_URL}${path}#webpage`,
+    url: `${SITE_URL}${path}`,
+    name,
+    description,
+    isPartOf: { "@type": "WebSite", name: SITE_NAME, url: `${SITE_URL}/` },
+    about: { "@id": ORGANIZATION_ID },
+    mainEntity: { ...brandJsonLd(), "@context": undefined },
   };
 }
 
