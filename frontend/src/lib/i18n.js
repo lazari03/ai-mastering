@@ -716,6 +716,7 @@ const DICT = {
   "console.engineLabel": { en: "Engine: {engine}", sq: "Motori: {engine}" },
   "console.stemsOn": { en: "Stems on", sq: "Ndarje aktive" },
   "console.rendering": { en: "Rendering…", sq: "Duke renderuar…" },
+  "console.adjustSettings": { en: "Adjust genre & settings", sq: "Rregullo zhanrin dhe cilësimet" },
   "console.previewFree": { en: "Preview — Free", sq: "Parapamje — Falas" },
   "console.masteringEllipsis": { en: "Mastering…", sq: "Duke masterizuar…" },
   "console.masterTrackCredit": { en: "Master Track — using 1 credit", sq: "Masterizo — duke përdorur 1 kredit" },

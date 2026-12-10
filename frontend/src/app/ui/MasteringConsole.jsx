@@ -275,6 +275,23 @@ export default function MasteringConsole({ onOpenHelp, onOpenBilling, onOpenPres
     }
   };
 
+  // Shortest path to a first render: the moment a track is chosen (picked
+  // here, or handed off from a free tool) jump straight to the render step.
+  // A genre is preselected from the catalog, so the free preview is one tap
+  // away; the step tabs and "Adjust settings" still reach every option.
+  const autoAdvancedRef = useRef(false);
+  useEffect(() => {
+    if (!file) {
+      autoAdvancedRef.current = false;
+      return;
+    }
+    // Waits for the catalog's default genre (a handed-off file can land first).
+    if (autoAdvancedRef.current || referenceFile || !(selectedGenre || selectedPreset)) return;
+    autoAdvancedRef.current = true;
+    if (activeStep === 0) setActiveStep(2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, selectedGenre, selectedPreset]);
+
   const canGoNextFromAudio = Boolean(file);
   const canGoNextFromMode = referenceMode || mode === "pro" || Boolean(selectedGenre || selectedPreset);
   const nextStep = () => {
@@ -766,7 +783,7 @@ export default function MasteringConsole({ onOpenHelp, onOpenBilling, onOpenPres
                 type="button"
                 onClick={() => submit(true)}
                 disabled={isSubmitting || isBootstrapping || !file}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-black/[0.045] px-5 py-4 text-xs font-bold uppercase tracking-[0.14em] text-text-primary transition hover:border-text-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-text-primary px-5 py-4 text-sm font-bold uppercase tracking-[0.18em] text-bg transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-70 sm:order-first"
               >
                 {isSubmitting ? (
                   <>
@@ -780,13 +797,20 @@ export default function MasteringConsole({ onOpenHelp, onOpenBilling, onOpenPres
                 type="button"
                 onClick={() => submit(false)}
                 disabled={isSubmitting || isBootstrapping || !file || (masterQuota && !masterUnlocked)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-text-primary px-5 py-4 text-sm font-bold uppercase tracking-[0.18em] text-bg transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-black/[0.045] px-5 py-4 text-xs font-bold uppercase tracking-[0.14em] text-text-primary transition hover:border-text-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? <Spinner size={14} /> : null}
                 {masterButtonLabel}
               </button>
             </div>
             <p className="mt-2 text-[11px] text-text-secondary">{t("console.previewNote")}</p>
+            <button
+              type="button"
+              onClick={() => setActiveStep(1)}
+              className="mt-1 text-[11px] text-accent underline hover:opacity-80"
+            >
+              {t("console.adjustSettings")}
+            </button>
             {masterQuota && masterQuota.remaining <= 0 && !hasCredit && onOpenBilling ? (
               <p className="mt-2 text-[11px] text-accent">
                 {masterQuota.resets ? t("console.outOfMastersMonth") : t("console.usedFreeMasters")}{" "}
