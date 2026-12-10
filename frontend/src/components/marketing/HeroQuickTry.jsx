@@ -211,34 +211,16 @@ export default function HeroQuickTry() {
 
   return (
     <div className="bezel bezel-on-dark relative z-10 w-full">
-      <div className="bezel-core p-4 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="m-0 text-[15px] font-semibold text-text-primary">{t("heroTry.title")}</p>
-          <p className="m-0 text-[12px] font-medium text-accent">{t("heroTry.noSignup")}</p>
+      <div className="bezel-core hero-glass p-3.5 sm:p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="m-0 text-[13px] font-semibold text-text-primary">{t("heroTry.title")}</p>
+          <p className="m-0 text-[11px] font-medium text-text-secondary">{t("heroTry.noSignup")}</p>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={trySample}
-            disabled={isLoading}
-            className="inline-flex items-center gap-2 rounded-full bg-black/[0.055] px-4 py-2 text-[13px] font-semibold text-text-primary transition hover:bg-black/[0.09] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span aria-hidden="true">▶</span>
-            {t("heroTry.sample")}
-          </button>
-          {isLoading ? (
-            <span className="inline-flex items-center gap-2 text-[12px] text-text-secondary" role="status">
-              <Spinner size={13} /> {uploadStatusText(t, upload, t("lufsMeter.analyzing"))}
-            </span>
-          ) : (
-            <span className="text-[12px] text-text-secondary">{t("heroTry.hint")}</span>
-          )}
-        </div>
-
-        <div id="mastering-dropzone" className="mt-3 scroll-mt-32">
+        <div id="mastering-dropzone" className="mt-2.5 scroll-mt-32">
           <FileDropzone
             id="heroQuickTryInput"
+            inline
             fileName={input === "upload" ? file?.name : null}
             onChange={(event) => {
               const next = event.target.files?.[0];
@@ -246,13 +228,29 @@ export default function HeroQuickTry() {
             }}
             onRemove={reset}
           />
-          <p className="mb-0 mt-2.5 flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="mt-0.5 h-3.5 w-3.5 shrink-0">
-              <rect x="5" y="11" width="14" height="10" rx="2" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg>
-            {t("heroTry.privacy")}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-secondary">
+            {isLoading ? (
+              <span className="inline-flex items-center gap-2" role="status">
+                <Spinner size={12} /> {uploadStatusText(t, upload, t("lufsMeter.analyzing"))}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-3 w-3 shrink-0">
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+                {t("heroTry.hint")}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={trySample}
+              disabled={isLoading}
+              className="font-medium text-text-primary underline decoration-white/25 underline-offset-4 transition hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t("heroTry.sample")}
+            </button>
+          </div>
         </div>
 
         {error ? (
@@ -328,7 +326,7 @@ export default function HeroQuickTry() {
           </>
         ) : null}
 
-        <p className="m-0 mt-4 text-[12px] text-text-secondary">
+        <p className="m-0 mt-3 text-[11px] text-text-secondary">
           {t("heroTry.masterLead")}{" "}
           <Link
             href={CTA.signup}

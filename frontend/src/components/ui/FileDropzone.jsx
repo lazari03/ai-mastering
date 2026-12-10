@@ -27,7 +27,7 @@ function isSupportedAudio(file) {
   return /^audio\//.test(file.type || "");
 }
 
-export default function FileDropzone({ id, label, fileName, onChange, onRemove, accept = DEFAULT_ACCEPT, compact = false }) {
+export default function FileDropzone({ id, label, fileName, onChange, onRemove, accept = DEFAULT_ACCEPT, compact = false, inline = false }) {
   const selected = Boolean(fileName);
   // True while a file is being dragged over the zone — drives the visual
   // "yes, you can drop here" affordance. dragenter/dragleave fire on every
@@ -85,7 +85,7 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
           : selected
             ? "border-border-subtle bg-black/[0.045]"
             : "border-dashed border-border-subtle bg-black/[0.02]"
-      } ${compact ? "p-[18px]" : "p-7"}`}
+      } ${inline ? "!rounded-xl px-3.5 py-2.5 text-left" : compact ? "p-[18px]" : "p-7"}`}
     >
       <input
         id={id}
@@ -100,7 +100,36 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
         onChange={accept_}
         className="hidden"
       />
-      {compact ? (
+      {inline ? (
+        <div className="flex items-center gap-3">
+          <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-black/[0.045] text-sm text-text-primary">
+              {selected ? "✓" : "↑"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium text-text-primary">
+                {dragging
+                  ? "Drop it here"
+                  : selected
+                    ? fileName
+                    : touch
+                      ? "Tap to choose an audio file"
+                      : "Drop an audio file or browse"}
+              </span>
+            </span>
+          </label>
+          {selected && onRemove ? (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label="Remove file"
+              className="shrink-0 rounded-full px-2 py-1 text-xs text-text-secondary hover:text-red-700"
+            >
+              ✕
+            </button>
+          ) : null}
+        </div>
+      ) : compact ? (
         <div className="flex items-center gap-2">
           <label htmlFor={id} className="block min-w-0 flex-1 cursor-pointer">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">

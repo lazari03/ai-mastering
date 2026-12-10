@@ -214,6 +214,39 @@ html[data-reveal="on"] .reveal.is-visible {
     var(--shadow-ambient-lifted);
 }
 
+/* Quiet dark-glass core for panels that sit on the dark hero band and should
+   blend into it rather than read as a cream card. Re-points the light-theme
+   tokens the children use; the translucent black fills the shared components
+   hard-code (bg-black/[..]) are remapped to white-on-dark so they stay
+   visible. Scope the class to the core only — modals rendered as siblings
+   keep the normal light theme. */
+.hero-glass {
+  --bg: rgba(255, 255, 255, 0.035);
+  --text-primary: #ecebf2;
+  --text-secondary: rgba(236, 235, 242, 0.62);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  backdrop-filter: blur(12px);
+}
+.hero-glass [class*="bg-black/"] {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.hero-glass [class*="bg-white/"] {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+.hero-glass [class*="border-dashed"] {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.hero-glass [class*="text-red-800"] {
+  color: #fca5a5;
+}
+.hero-glass [class*="bg-text-primary"] {
+  background-color: #ecebf2;
+  color: #14121c;
+}
+
 /* One consistent focus-visible ring for every interactive element,
    instead of leaving it to whatever the browser default happens to be
    (usually a mismatched blue) against the site's own accent-colored,
