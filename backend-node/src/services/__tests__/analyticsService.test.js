@@ -36,6 +36,7 @@ test("normalizeMasteringFailure maps known failure shapes to fixed categories", 
   assert.equal(normalizeMasteringFailure(new Error("Unsupported audio format")), "unsupported_format");
   assert.equal(normalizeMasteringFailure(new Error("Invalid audio file")), "invalid_audio");
   assert.equal(normalizeMasteringFailure(new Error("worker exited with non-zero exit code")), "worker_error");
+  assert.equal(normalizeMasteringFailure(new Error("The mastering worker was stopped by the system (exit code -9), most likely out of memory.")), "resource_error");
   assert.equal(normalizeMasteringFailure(new Error("ENOSPC: no space left on device")), "resource_error");
   assert.equal(normalizeMasteringFailure(new Error("something totally unrecognized")), "server_error");
   assert.equal(normalizeMasteringFailure(null), "unknown");

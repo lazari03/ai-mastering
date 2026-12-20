@@ -10,6 +10,7 @@ import soundfile as sf
 from scipy.signal import butter, resample_poly, sosfiltfilt
 
 from .analysis.dynamics import bpm_confidence, clipping_evidence, peak_percentile_db
+from .analysis.tempo import beat_track_low_memory
 from .analysis.loudness import FastMeter, full_loudness_analysis, loudness_series
 from .analysis.spectral import analyze_spectrum, sibilance_evidence
 
@@ -463,7 +464,7 @@ def _analysis_from_audio(audio_stereo: np.ndarray, sr: int) -> dict:
             lr_correlation = 0.0
     lr_correlation = float(np.clip(lr_correlation, -1.0, 1.0))
 
-    tempo, beat_frames = librosa.beat.beat_track(y=mono, sr=sr)
+    tempo, beat_frames = beat_track_low_memory(mono, sr)
     tempo_arr = np.asarray(tempo).reshape(-1)
     tempo_val = float(tempo_arr[0]) if tempo_arr.size else 0.0
     tempo_bpm = tempo_val if np.isfinite(tempo_val) else 0.0

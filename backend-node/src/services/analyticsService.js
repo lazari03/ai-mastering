@@ -655,8 +655,10 @@ export function normalizeMasteringFailure(error) {
   if (msg.includes("invalid") && (msg.includes("audio") || msg.includes("file"))) return "invalid_audio";
   if (msg.includes("unsupported") || msg.includes("format")) return "unsupported_format";
   if (msg.includes("too large") || msg.includes("file size")) return "file_too_large";
-  if (msg.includes("worker") || msg.includes("subprocess") || msg.includes("exit code")) return "worker_error";
+  // Before the worker check: an OOM-killed worker's message names both, and
+  // "out of memory" is the actionable half.
   if (msg.includes("enospc") || msg.includes("no space") || msg.includes("memory")) return "resource_error";
+  if (msg.includes("worker") || msg.includes("subprocess") || msg.includes("exit code")) return "worker_error";
   if (msg.includes("dsp") || msg.includes("processing")) return "dsp_error";
   if (msg.includes("network") || msg.includes("econnrefused") || msg.includes("fetch failed")) return "network_error";
   if (msg) return "server_error";
