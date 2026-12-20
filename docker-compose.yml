@@ -14,6 +14,8 @@ services:
       # How readily the engine corrects measured tonal problems:
       # conservative | balanced | assertive (see backend/ai_mastering/planning/config.py).
       MASTERING_CALIBRATION: ${MASTERING_CALIBRATION:-balanced}
+      # MB all running masters may use together. 0 = half of host RAM.
+      MASTERING_MEMORY_BUDGET_MB: ${MASTERING_MEMORY_BUDGET_MB:-0}
     volumes:
       - mastering_uploads:/app/uploads
       - mastering_outputs:/app/outputs
