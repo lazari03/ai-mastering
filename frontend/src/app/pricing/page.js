@@ -113,6 +113,13 @@ export default function PricingPage() {
 
       <OneTimeOffers source="pricing_page" />
 
+      <Section title="One single or several versions?">
+        <div className="af-prose">
+          <p>After your free allowance, a single release costs {SINGLE_MASTER.price} without a subscription. If you need a main version and an instrumental this month, compare two single purchases with {PLANS.indie.label} at {PLANS.indie.price} for {PLANS.indie.masterLimit} masters per month.</p>
+          <p>Before choosing, <Link className="underline" href="/ai-mastering-online#hear-it">listen to a level-matched preview</Link> or <Link className="underline" href="/faq">check supported file formats</Link>.</p>
+        </div>
+      </Section>
+
       <Section id="compare" title="Compare plans">
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[640px] border-collapse text-[14px]">
