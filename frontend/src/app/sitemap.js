@@ -51,7 +51,10 @@ export default function sitemap() {
   // homepage itself, unlike the narrower /master/[genre] and /vs/[competitor]
   // pages below it.
   const staticRoutes = [
-    { path: "/", priority: 1, changeFrequency: "weekly" },
+    { path: "/chatgpt", updated: "2026-12-22", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/faq", updated: "2026-12-22", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/contact", updated: "2026-12-22", priority: 0.5, changeFrequency: "yearly" },
+    { path: "/", updated: "2026-12-22", priority: 1, changeFrequency: "weekly" },
     { path: "/ai-mastering-online", priority: 0.9, changeFrequency: "monthly" },
     { path: "/chord-detector", priority: 0.8, changeFrequency: "monthly" },
     // LUFS Meter has direct mastering intent (spec: "strategically
@@ -71,9 +74,9 @@ export default function sitemap() {
     { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
     { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
     { path: "/refund", priority: 0.3, changeFrequency: "yearly" },
-  ].map(({ path, priority, changeFrequency }) => ({
+  ].map(({ path, priority, changeFrequency, updated }) => ({
     url: `${SITE_URL}${path}`,
-    lastModified: CONTENT_LAST_MODIFIED,
+    lastModified: updated || CONTENT_LAST_MODIFIED,
     changeFrequency,
     priority,
   }));
