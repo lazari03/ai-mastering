@@ -1,3 +1,4 @@
+import { DEMO_MASTER } from "@/content/demoMaster";
 import Link from "next/link";
 
 import PublicLufsMeter from "@/components/audio/PublicLufsMeter";
@@ -120,6 +121,14 @@ export default function LufsMeterPage() {
           <p>
             Completely free — no trial limit, no card, no subscription. Measure as many tracks as you want.
           </p>
+        </div>
+      </Section>
+
+      <Section title="How to compare two masters at equal loudness">
+        <div className="af-prose">
+          <p>Measure the same passage in each file. Subtract the quieter reading from the louder one, then reduce the louder track by that many decibels in your DAW.</p>
+          <p>For example, our Maya mix measured {DEMO_MASTER.before_lufs} LUFS and the master measured {DEMO_MASTER.after_lufs} LUFS. Lower the master by {(DEMO_MASTER.after_lufs - DEMO_MASTER.before_lufs).toFixed(2)} dB for playback. Leave the exported file untouched.</p>
+          <Link href="/ai-mastering-online#hear-it" className="underline">Hear the matched comparison</Link>
         </div>
       </Section>
 

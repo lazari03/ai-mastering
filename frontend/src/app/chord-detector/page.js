@@ -58,6 +58,13 @@ const FAQ = [
 
 const EDUCATION = [
   {
+    title: "How to check a chord chart by ear",
+    paragraphs: [
+      "Loop four bars and play only the bass notes first. If the chart says C but the bass plays E, try C/E on guitar (032010). The notes E, G and C still form a C major chord.",
+      "Next, listen for the third. Over an A bass, alternate Am (x02210) and A (x02220). The only moving note is C to C sharp on the B string. If both versions clash, try A5 (x022xx) and check the melody before choosing major or minor.",
+    ],
+  },
+  {
     title: "What you get from one upload",
     paragraphs: [
       "One analysis pass returns three things. The key — tonic plus major or minor — comes from Essentia's KeyExtractor, which matches the track's pitch-class profile against key templates. The tempo comes from Essentia's RhythmExtractor2013, which tracks beats across the whole file. Both carry a confidence reading. The chords come from madmom's deep-chroma recogniser, a neural network trained on annotated recordings, and are timed to the audio so they follow playback.",
@@ -89,13 +96,13 @@ export default function ChordDetectorPage() {
       breadcrumbName="Chord Detector"
       eyebrow="Chord Detector · Free"
       h1="Online Chord Detector"
-      lead="Know every chord in any song, in seconds. Upload a track and get its key, BPM, and chord progression back — real audio analysis, any instrument."
+      lead="Upload a song to estimate its key, tempo and chord changes. Use the timeline to work out a verse, check a chorus or chart a cover."
       focus="chords"
       toolLabel="Chord Detector"
       about={{
         title: "Works for guitar, piano, or any instrument",
         paragraphs: [
-          "If it's in the recording, the engine hears it. Built for guitarists learning a song by ear, cover bands charting a setlist, and producers who just want to know what key a reference track is in.",
+          "Dense arrangements and passing notes can make the chord label ambiguous. Built for guitarists learning a song by ear, cover bands charting a setlist, and producers who just want to know what key a reference track is in.",
           "Completely free — no trial limit, no card, no subscription. Chord detection is free for every song, always.",
         ],
       }}
