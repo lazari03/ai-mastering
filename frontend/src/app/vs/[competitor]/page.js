@@ -1,3 +1,5 @@
+import LocalComparison from "@/components/audio/LocalComparison";
+import { comparisonTests } from "@/content/listeningTests";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -33,6 +35,8 @@ export default async function ComparisonPage({ params }) {
   if (!page) notFound();
 
   const otherComparisons = COMPARISON_KEYS.filter((k) => k !== competitor);
+
+  const exercise = comparisonTests[competitor];
 
   return (
     <PageShell>
@@ -132,21 +136,10 @@ export default async function ComparisonPage({ params }) {
         </p>
       </Section>
 
-      <Section title="Hear it on your own track" tone="band">
-        <div className="af-prose">
-          <p>
-            The honest way to compare two mastering tools is to actually listen — not read a feature table. 1 full-length master is free,
-            no card required, so you can run your own A/B before deciding anything.
-          </p>
-        </div>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={CTA.signup} className="btn-primary">
-            Master a track free
-          </Link>
-          <Link href={CTA.pricing} className="btn-secondary">
-            See all plans
-          </Link>
-        </div>
+      <Section title={exercise[0]} eyebrow="Try a listening test" tone="band">
+        <div className="af-prose"><p>{exercise[1]}</p></div>
+        <LocalComparison labels={["Auralith Forge", page.label]} />
+        <p className="mt-5 text-sm">Use your own exports from the two services. For a second check, measure true peak with the <Link href="/lufs-meter" className="underline">LUFS meter</Link>.</p>
       </Section>
 
       <Section title="Questions">
