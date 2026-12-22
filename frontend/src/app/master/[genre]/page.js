@@ -1,3 +1,5 @@
+import LocalComparison from "@/components/audio/LocalComparison";
+import { listeningTests } from "@/content/listeningTests";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -82,6 +84,8 @@ export default async function GenreMasteringPage({ params }) {
     ["True-peak ceiling", "-2.0 / -1.0 dBTP", "-2.0 when louder than -14 LUFS (Spotify's advice), -1.0 otherwise"],
   ];
 
+  const exercise = listeningTests[genre];
+
   return (
     <PageShell>
       <JsonLd data={serviceJsonLd(genre, page)} />
@@ -162,19 +166,16 @@ export default async function GenreMasteringPage({ params }) {
         </Section>
       ) : null}
 
-      <Section title="Genre is context — your mix drives the decisions" tone="band">
+      <Section title={exercise[0]} eyebrow="Listening test" tone="band">
         <div className="af-prose">
-          <p>
-            Choosing {page.label} does not load a {label} preset. It tells the engine what a good {label} master protects —{" "}
-            {hero.protects} — and where its tonal balance, dynamics, stereo width and loudness targets sit. Then it measures your upload:
-            its spectrum, crest factor, transients, stereo image and integrated loudness.
-          </p>
-          <p>
-            Every move is sized from that measurement. A {label} mix that already sounds right is changed very little; one with a real
-            problem — harsh upper mids, a boomy low end, peaks eating the headroom — gets exactly that problem addressed. Two {label} tracks
-            get two different masters.
-          </p>
+          <p>{exercise[1]}</p>
+          <p>{exercise[2]}</p>
         </div>
+        <LocalComparison />
+        <p className="mt-5 text-sm">
+          Need a second version? <Link className="underline" href="/#mastering-dropzone">Preview your mix</Link> or{" "}
+          <Link className="underline" href="/ai-mastering-online">hear a measured mastering example</Link>.
+        </p>
       </Section>
 
       <Section title={`What the engine does for ${label}`}>
