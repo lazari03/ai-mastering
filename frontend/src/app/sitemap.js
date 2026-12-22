@@ -36,14 +36,7 @@ import { SITE_URL } from "@/lib/seo";
 // automatically, and an unlisted page is one an AI/search crawler only
 // finds if something links to it.
 
-// Evergreen marketing pages have no per-page modified date to draw on, so
-// they share one constant. Deliberately NOT `new Date()`: that stamps
-// today onto every URL on every build, which tells a crawler the entire
-// site changed on every deploy — a signal that gets discounted as noise
-// once it's obviously untrue. Bump this by hand when the copy in
-// src/content/*.js or a landing page actually changes.
-const CONTENT_LAST_MODIFIED = "2026-11-05";
-
+// Omit lastmod when there is no reliable content revision date.
 export default function sitemap() {
   // /ai-mastering-online is priority 0.9, just under the homepage — it's
   // the broad-intent hub page (unqualified "AI mastering online" /
@@ -55,14 +48,14 @@ export default function sitemap() {
     { path: "/faq", updated: "2026-12-22", priority: 0.7, changeFrequency: "monthly" },
     { path: "/contact", updated: "2026-12-22", priority: 0.5, changeFrequency: "yearly" },
     { path: "/", updated: "2026-12-22", priority: 1, changeFrequency: "weekly" },
-    { path: "/ai-mastering-online", priority: 0.9, changeFrequency: "monthly" },
-    { path: "/chord-detector", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/ai-mastering-online", updated: "2026-12-22", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/chord-detector", updated: "2026-12-22", priority: 0.8, changeFrequency: "monthly" },
     // LUFS Meter has direct mastering intent (spec: "strategically
     // important") — same priority tier as Chord Detector, the other real
     // (non-landing-page) tool.
-    { path: "/lufs-meter", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/lufs-meter", updated: "2026-12-22", priority: 0.8, changeFrequency: "monthly" },
     { path: "/tools", priority: 0.6, changeFrequency: "monthly" },
-    { path: "/pricing", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/pricing", updated: "2026-12-22", priority: 0.8, changeFrequency: "monthly" },
     { path: "/about", priority: 0.5, changeFrequency: "yearly" },
     // Reference content rather than a landing page — priority matches the
     // genre pages because informational pages that answer a question
@@ -76,35 +69,34 @@ export default function sitemap() {
     { path: "/refund", priority: 0.3, changeFrequency: "yearly" },
   ].map(({ path, priority, changeFrequency, updated }) => ({
     url: `${SITE_URL}${path}`,
-    lastModified: updated || CONTENT_LAST_MODIFIED,
+    ...(updated ? { lastModified: updated } : {}),
     changeFrequency,
     priority,
   }));
 
   const postRoutes = POSTS.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}`,
-    lastModified: post.datePublished,
+    lastModified: post.dateModified || post.datePublished,
     changeFrequency: "monthly",
     priority: 0.5,
   }));
 
   const genreRoutes = GENRE_KEYS.map((genre) => ({
     url: `${SITE_URL}/master/${genre}`,
-    lastModified: CONTENT_LAST_MODIFIED,
+    lastModified: "2026-12-22",
     changeFrequency: "monthly",
     priority: 0.7,
   }));
 
   const comparisonRoutes = COMPARISON_KEYS.map((competitor) => ({
     url: `${SITE_URL}/vs/${competitor}`,
-    lastModified: CONTENT_LAST_MODIFIED,
+    lastModified: "2026-12-22",
     changeFrequency: "monthly",
     priority: 0.6,
   }));
 
   const toolLandingRoutes = TOOL_LANDING_KEYS.map((slug) => ({
     url: `${SITE_URL}/${slug}`,
-    lastModified: CONTENT_LAST_MODIFIED,
     changeFrequency: "monthly",
     priority: 0.7,
   }));
