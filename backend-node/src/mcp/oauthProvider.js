@@ -316,7 +316,7 @@ export function createOAuthProvider({ store, config, checkUser = async () => ({ 
     return url.href;
   }
 
-  function approve(requestId, { uid, email }) {
+  function approve(requestId, { uid, email, extraScopes = [] }) {
     if (!uid) throw new AccessDeniedError("Sign in required.");
     const pending = store.takePending(requestId);
     if (!pending) throw new InvalidRequestError("This authorization request has expired. Start the connection again from your AI app.");
@@ -329,7 +329,7 @@ export function createOAuthProvider({ store, config, checkUser = async () => ({ 
       email: email || null,
       redirect_uri: pending.redirect_uri,
       code_challenge: pending.code_challenge,
-      scopes: JSON.stringify(pending.scopes),
+      scopes: JSON.stringify([...pending.scopes, ...extraScopes]),
       resource: pending.resource,
       expires_at: now() + config.authCodeTtlS * 1000,
     });

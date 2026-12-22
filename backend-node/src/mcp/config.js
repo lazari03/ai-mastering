@@ -118,6 +118,10 @@ export const MCP_SCOPES = {
   read: "mastering:read",
   write: "mastering:write",
 };
+// Site-owner scope (siteAnalytics.js). Deliberately NOT in SUPPORTED_SCOPES:
+// it isn't advertised and a client asking for it is ignored. Only an admin
+// ticking the box on the consent page grants it.
+export const ADMIN_SCOPE = "admin:read";
 export const SUPPORTED_SCOPES = [MCP_SCOPES.read, MCP_SCOPES.write];
 
 // Every format the website's /master accepts (masteringRoutes.js

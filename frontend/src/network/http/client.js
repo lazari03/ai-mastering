@@ -326,11 +326,11 @@ export async function getOAuthConnectionRequest(requestId) {
   return request(`/oauth/requests/${encodeURIComponent(requestId)}`);
 }
 
-export async function postOAuthConnectionDecision(requestId, approve) {
+export async function postOAuthConnectionDecision(requestId, approve, { siteAnalytics = false } = {}) {
   return request(`/oauth/requests/${encodeURIComponent(requestId)}/decision`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ approve: Boolean(approve) }),
+    body: JSON.stringify({ approve: Boolean(approve), site_analytics: Boolean(siteAnalytics) }),
   });
 }
 

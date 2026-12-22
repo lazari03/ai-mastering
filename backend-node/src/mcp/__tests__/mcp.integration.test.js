@@ -133,7 +133,7 @@ async function registerClient(body = {}) {
   return { status: res.status, body: await res.json() };
 }
 
-async function authorize(client, { uid, challenge, scope, resource = `${base}/mcp`, approve = true, state = "st-1", redirectUri = CHATGPT_REDIRECT }) {
+async function authorize(client, { uid, challenge, scope, resource = `${base}/mcp`, approve = true, state = "st-1", redirectUri = CHATGPT_REDIRECT, siteAnalytics }) {
   const url = new URL(`${base}/authorize`);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", client.client_id);
@@ -151,7 +151,7 @@ async function authorize(client, { uid, challenge, scope, resource = `${base}/mc
   const decision = await fetch(`${base}/oauth/requests/${requestId}/decision`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-test-uid": uid },
-    body: JSON.stringify({ approve }),
+    body: JSON.stringify({ approve, site_analytics: siteAnalytics }),
   }).then((r) => r.json());
   const back = new URL(decision.redirect_url);
   return { info, consentUrl: location, redirect: back, params: Object.fromEntries(back.searchParams) };
@@ -167,13 +167,13 @@ async function token(client, params) {
 }
 
 // Full ChatGPT-style connection for one Auralith user.
-async function connect(uid, { scope } = {}) {
+async function connect(uid, { scope, siteAnalytics } = {}) {
   const { body: client } = await registerClient();
   const { verifier, challenge } = pkce();
-  const auth = await authorize(client, { uid, challenge, scope });
+  const auth = await authorize(client, { uid, challenge, scope, siteAnalytics });
   const tok = await token(client, { grant_type: "authorization_code", code: auth.params.code, code_verifier: verifier, redirect_uri: CHATGPT_REDIRECT, resource: `${base}/mcp` });
   assert.equal(tok.status, 200, JSON.stringify(tok.body));
-  return { client, tokens: tok.body };
+  return { client, tokens: tok.body, info: auth.info };
 }
 
 async function mcpClient(accessToken) {
@@ -260,6 +260,7 @@ before(async () => {
     MCP_RATE_UPLOAD_PUTS_PER_IP_15M: "1000",
     MCP_RATE_DOWNLOADS_PER_IP_5M: "1000",
   });
+  const query = await import("../../services/analyticsQueryService.js");
   const store = createMcpStore({ dbPath: path.join(tmp, "mcp.db") });
   integration = createMcpIntegration({
     config,
@@ -284,6 +285,20 @@ before(async () => {
       jobsService: { getJob: jobsService.getJob },
       getMixPresetByName: presets.getMixPresetByName,
       recordServerEvent: () => {},
+      analyticsReports: {
+        resolveRange: query.resolveRange,
+        live: query.getLive,
+        overview: query.getOverview,
+        trend: query.getOverviewTimeseries,
+        funnel: (range) => query.getFunnel({ ...range, filters: {} }),
+        acquisition: query.getAcquisition,
+        pages: query.getPages,
+        seo: query.getSeoOverview,
+        sales: query.getSales,
+        errors: async () => [{ event: "x", count: 1, uid: "u1", nested: { userEmail: "a@b.c", visitor_id: "v" } }],
+        retention: query.getRetention,
+        behavior: (await import("../../services/analyticsBehaviorService.js")).getBehavior,
+      },
       checkUser: (...args) => userCheck(...args),
     },
   });
@@ -370,6 +385,46 @@ test("Claude Code: public client completes OAuth over a loopback redirect and ca
   assert.equal(tok.status, 200, JSON.stringify(tok.body));
   const mcp = await mcpClient(tok.body.access_token);
   assert.equal((await call(mcp, "get_account")).isError, false);
+  await mcp.close();
+});
+
+test("site analytics: only an admin who ticks the box gets the tool, and losing the role cuts it off", async () => {
+  const names = async (mcp) => (await mcp.listTools()).tools.map((t) => t.name);
+
+  // An ordinary user forging the flag, or asking for the scope, gets nothing.
+  const plain = await connect(newUser(), { siteAnalytics: true, scope: "mastering:read admin:read" });
+  assert.equal(plain.info.can_grant_analytics, false);
+  assert.doesNotMatch(plain.tokens.scope, /admin/);
+  const plainMcp = await mcpClient(plain.tokens.access_token);
+  assert.ok(!(await names(plainMcp)).includes("get_site_analytics"));
+  assert.equal((await plainMcp.callTool({ name: "get_site_analytics", arguments: {} }).catch(() => ({ isError: true }))).isError, true);
+  await plainMcp.close();
+
+  const uid = newUser({ role: "admin" });
+  // An admin who doesn't tick the box gets a normal connection.
+  const unticked = await connect(uid);
+  assert.equal(unticked.info.can_grant_analytics, true);
+  assert.doesNotMatch(unticked.tokens.scope, /admin/);
+
+  const { client, tokens } = await connect(uid, { siteAnalytics: true });
+  const mcp = await mcpClient(tokens.access_token);
+  assert.ok((await names(mcp)).includes("get_site_analytics"));
+  for (const report of ["live", "overview", "trend", "funnel", "acquisition", "pages", "seo", "sales", "errors", "retention", "behavior"]) {
+    const res = await call(mcp, "get_site_analytics", { report, days: 30 });
+    assert.equal(res.isError, false, `${report}: ${JSON.stringify(res.data)}`);
+    assert.equal(res.data.report, report);
+  }
+  const errors = await call(mcp, "get_site_analytics", { report: "errors" });
+  assert.deepEqual(errors.data.data, [{ event: "x", count: 1, nested: {} }]);
+
+  // The grant survives a refresh.
+  const refreshed = await token(client, { grant_type: "refresh_token", refresh_token: tokens.refresh_token });
+  assert.match(refreshed.body.scope, /admin:read/);
+
+  db.store.set(`users/${uid}`, {});
+  const after = await call(mcp, "get_site_analytics", {});
+  assert.equal(after.isError, true);
+  assert.equal(after.data.error.code, "forbidden");
   await mcp.close();
 });
 

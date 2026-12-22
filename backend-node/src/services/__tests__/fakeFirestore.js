@@ -78,6 +78,12 @@ export function createFakeFirestore() {
           max = n;
           return query;
         },
+        count: () => ({
+          async get() {
+            const { docs } = await query.get();
+            return { data: () => ({ count: docs.length }) };
+          },
+        }),
         async get() {
           maybeFail();
           const docs = [];

@@ -31,6 +31,7 @@ export default function AuthorizeClient() {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [siteAnalytics, setSiteAnalytics] = useState(false);
 
   const validId = REQUEST_ID_RE.test(requestId);
   const signedIn = Boolean(user && !user.isAnonymous);
@@ -60,7 +61,7 @@ export default function AuthorizeClient() {
     setBusy(true);
     setError(null);
     try {
-      const { redirect_url: redirectUrl } = await postOAuthConnectionDecision(requestId, approve);
+      const { redirect_url: redirectUrl } = await postOAuthConnectionDecision(requestId, approve, { siteAnalytics });
       window.location.assign(redirectUrl);
     } catch (err) {
       setError(err?.message || "Something went wrong. Start connecting again from your AI app.");
@@ -102,6 +103,13 @@ export default function AuthorizeClient() {
             <li key={scope}>{SCOPE_TEXT[scope] || scope}</li>
           ))}
         </ul>
+        {/* Admins only; the API re-checks the role whatever is sent. */}
+        {info.can_grant_analytics ? (
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.55] text-text-primary">
+            <input type="checkbox" checked={siteAnalytics} disabled={busy} onChange={(e) => setSiteAnalytics(e.target.checked)} className="mt-1" />
+            <span>Also let it read site analytics (admin): traffic, sales, errors. Read-only, no customer identities.</span>
+          </label>
+        ) : null}
         <p className="mt-4 rounded-xl border border-accent/25 bg-accent/[0.07] px-3.5 py-2.5 text-[13px] leading-[1.55] text-text-primary">
           Masters started from this app count toward your plan, exactly like masters made on this site. It can&apos;t change your plan, payment details or password. You can disconnect anytime with
           “Sign out of all devices” in Settings.
