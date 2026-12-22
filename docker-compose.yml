@@ -132,6 +132,8 @@ services:
       MCP_PUBLIC_ORIGIN: ${MCP_PUBLIC_ORIGIN:-https://auralithforge.app}
       MCP_OAUTH_ISSUER: ${MCP_OAUTH_ISSUER:-https://api.auralithforge.app}
       MCP_CONSENT_URL: ${MCP_CONSENT_URL:-https://auralithforge.app/connect/authorize}
+      # Lets Claude Code connect (http://localhost:<port>/callback only).
+      MCP_ALLOW_LOOPBACK_REDIRECTS: ${MCP_ALLOW_LOOPBACK_REDIRECTS:-true}
       MCP_MAX_CONCURRENT_JOBS: ${MCP_MAX_CONCURRENT_JOBS:-2}
       MCP_MAX_ACTIVE_JOBS_PER_USER: ${MCP_MAX_ACTIVE_JOBS_PER_USER:-2}
       # Optional: OpenAI domain-verification token, served at

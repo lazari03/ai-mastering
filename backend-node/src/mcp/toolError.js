@@ -32,6 +32,8 @@ export const ERROR_CODES = [
   "too_many_active_jobs",
   "billing_unavailable",
   "server_busy",
+  "forbidden",
+  "admin_check_failed",
   "internal_error",
 ];
 

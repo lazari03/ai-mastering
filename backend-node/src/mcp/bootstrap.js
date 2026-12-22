@@ -10,6 +10,20 @@ import { processMastering, deleteJobFiles, cancelPythonJob } from "../services/m
 import { recordJob, deleteJob, ownsJob, getJob } from "../services/jobsService.js";
 import { getMixPresetByName } from "../services/presetsService.js";
 import { recordServerEvent } from "../services/analyticsService.js";
+import { getBehavior } from "../services/analyticsBehaviorService.js";
+import {
+  getAcquisition,
+  getErrors,
+  getFunnel,
+  getLive,
+  getOverview,
+  getOverviewTimeseries,
+  getPages,
+  getRetention,
+  getSales,
+  getSeoOverview,
+  resolveRange,
+} from "../services/analyticsQueryService.js";
 import { UPSTREAM_TIMEOUT_MS } from "../services/pythonUpstream.js";
 
 import { loadMcpConfig, validateMcpConfig } from "./config.js";
@@ -51,6 +65,20 @@ export function bootstrapMcp() {
       jobsService: { getJob },
       getMixPresetByName,
       recordServerEvent,
+      analyticsReports: {
+        resolveRange,
+        live: getLive,
+        overview: getOverview,
+        trend: getOverviewTimeseries,
+        funnel: (range) => getFunnel({ ...range, filters: {} }),
+        acquisition: getAcquisition,
+        pages: getPages,
+        seo: getSeoOverview,
+        sales: getSales,
+        errors: getErrors,
+        retention: getRetention,
+        behavior: getBehavior,
+      },
       checkUser: checkFirebaseUser,
     },
   });

@@ -11,11 +11,9 @@
 //
 //   node scripts/mcp-smoke.js --url http://localhost:8000/mcp --login
 //       Full OAuth like ChatGPT does it (DCR → browser consent → PKCE token
-//       exchange) using a loopback callback, then the tool calls above. Needs
-//       the server started with
-//       MCP_OAUTH_EXTRA_REDIRECT_URIS=http://127.0.0.1:8977/callback
-//       — a local/staging setting only; production allows ChatGPT's
-//       callbacks exclusively.
+//       exchange) using a loopback callback, then the tool calls above. Works
+//       against any server with MCP_ALLOW_LOOPBACK_REDIRECTS on (default),
+//       production included.
 //
 // Exit code 0 = all checks passed.
 import http from "node:http";

@@ -6,7 +6,8 @@ import { mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
-import { SUPPORTED_SCOPES } from "./config.js";
+import { ADMIN_SCOPE, SUPPORTED_SCOPES } from "./config.js";
+import { isAdminUser } from "./siteAnalytics.js";
 import { createOAuthProvider } from "./oauthProvider.js";
 import { createSignedUrls } from "./signedUrls.js";
 import { createJobRunner } from "./jobRunner.js";
@@ -50,6 +51,7 @@ export function createMcpIntegration({ config, store, deps, log = console }) {
     entitlementsFromUserData: deps.entitlementsFromUserData,
     getMixPresetByName: deps.getMixPresetByName,
     jobsService: deps.jobsService,
+    analyticsReports: deps.analyticsReports,
     now,
   };
 
@@ -158,19 +160,26 @@ export function createMcpIntegration({ config, store, deps, log = console }) {
 
   // ---- Consent API (behind the website's Firebase requireAuth) ----------
   const consentRouter = express.Router();
-  consentRouter.get("/oauth/requests/:requestId", (req, res) => {
+  // Whether to offer the site-analytics box. A failed check just hides it.
+  const canGrantAnalytics = async (user) => {
+    if (!deps.analyticsReports || !user?.uid || user.isAnonymous) return false;
+    return isAdminUser(deps.readUserData, user.uid).catch(() => false);
+  };
+  consentRouter.get("/oauth/requests/:requestId", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const { requestId } = req.params;
     const info = REQUEST_ID_RE.test(requestId) ? oauth.describePending(requestId) : null;
-    if (!info) return res.status(410).json({ code: "request_expired", detail: "This connection request has expired. Start connecting again from ChatGPT." });
-    return res.json({ ...info, account: { email: req.user?.email || null } });
+    if (!info) return res.status(410).json({ code: "request_expired", detail: "This connection request has expired. Start connecting again from your AI app." });
+    return res.json({ ...info, account: { email: req.user?.email || null }, can_grant_analytics: await canGrantAnalytics(req.user) });
   });
-  consentRouter.post("/oauth/requests/:requestId/decision", express.json({ limit: "4kb" }), (req, res) => {
+  consentRouter.post("/oauth/requests/:requestId/decision", express.json({ limit: "4kb" }), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const { requestId } = req.params;
     if (!REQUEST_ID_RE.test(requestId)) return res.status(410).json({ code: "request_expired", detail: "This connection request has expired." });
+    // The role is re-checked here; the page's word is never enough.
+    const extraScopes = req.body?.approve === true && req.body?.site_analytics === true && (await canGrantAnalytics(req.user)) ? [ADMIN_SCOPE] : [];
     try {
-      const out = req.body?.approve === true ? oauth.approve(requestId, { uid: req.user.uid, email: req.user.email }) : oauth.deny(requestId);
+      const out = req.body?.approve === true ? oauth.approve(requestId, { uid: req.user.uid, email: req.user.email, extraScopes }) : oauth.deny(requestId);
       return res.json(out);
     } catch (error) {
       return res.status(410).json({ code: "request_expired", detail: error?.message || "This connection request has expired." });
