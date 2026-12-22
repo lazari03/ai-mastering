@@ -29,8 +29,9 @@ import { randomId, randomToken, sha256 } from "./store.js";
 //   * Audience: every code and token is bound to the MCP resource
 //     (RFC 8707). A request naming any other resource is refused.
 //   * Redirects: dynamically registered clients may only use allowlisted
-//     redirect URIs (ChatGPT's documented callbacks by default), so a code
-//     can never be delivered to an arbitrary site.
+//     redirect URIs (ChatGPT's and Claude's documented callbacks by default)
+//     or a native client's loopback callback on the person's own machine
+//     (Claude Code), so a code can never be delivered to an arbitrary site.
 //   * Tokens: opaque random strings, stored hashed. Access tokens are
 //     short-lived; refresh tokens rotate on every use, and presenting an
 //     already-rotated refresh token revokes the whole grant (reuse
@@ -46,6 +47,24 @@ const CODE_PREFIX = "afm_ac_";
 
 function matchesAllowlist(uri, allowlist) {
   return allowlist.some((pattern) => (pattern.endsWith("*") ? uri.startsWith(pattern.slice(0, -1)) && uri.length > pattern.length - 1 : uri === pattern));
+}
+
+// http://localhost:<port>/callback or http://127.0.0.1:<port>/callback, any
+// port. Parsed rather than prefix-matched, so lookalikes such as
+// http://localhost.evil.example or http://localhost:80@evil.example fail.
+export function isLoopbackCallback(uri) {
+  let url;
+  try {
+    url = new URL(uri);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+    url.pathname === "/callback" &&
+    !url.username && !url.password && !url.search && !url.hash
+  );
 }
 
 function sameResource(a, b) {
@@ -92,7 +111,7 @@ export function createOAuthProvider({ store, config, checkUser = async () => ({ 
       const redirectUris = client.redirect_uris || [];
       if (!redirectUris.length) throw new InvalidClientMetadataError("redirect_uris is required.");
       for (const uri of redirectUris) {
-        if (!matchesAllowlist(uri, config.redirectUriAllowlist)) {
+        if (!matchesAllowlist(uri, config.redirectUriAllowlist) && !(config.allowLoopbackRedirects && isLoopbackCallback(uri))) {
           throw new InvalidClientMetadataError(`redirect_uri not allowed: ${uri}`);
         }
       }
@@ -278,6 +297,8 @@ export function createOAuthProvider({ store, config, checkUser = async () => ({ 
       client_name: client.client_name || "An MCP client",
       client_uri: client.client_uri || null,
       redirect_host: new URL(pending.redirect_uri).host,
+      // The consent page adds a warning: any local program can listen here.
+      is_loopback: isLoopbackCallback(pending.redirect_uri),
       scopes: pending.scopes,
       resource: pending.resource,
       expires_at: new Date(pending.expires_at).toISOString(),
@@ -298,7 +319,7 @@ export function createOAuthProvider({ store, config, checkUser = async () => ({ 
   function approve(requestId, { uid, email }) {
     if (!uid) throw new AccessDeniedError("Sign in required.");
     const pending = store.takePending(requestId);
-    if (!pending) throw new InvalidRequestError("This authorization request has expired. Start the connection again from ChatGPT.");
+    if (!pending) throw new InvalidRequestError("This authorization request has expired. Start the connection again from your AI app.");
     if (!store.getClient(pending.client_id)) throw new InvalidClientError("Unknown client.");
     const code = randomToken(CODE_PREFIX);
     store.insertCode({

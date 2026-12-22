@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import AuthorizeClient from "./AuthorizeClient";
 import { buildMetadata } from "@/lib/seo";
 
-// OAuth consent for connecting Auralith Forge to ChatGPT (MCP). Reached only
+// OAuth consent for connecting Auralith Forge to an AI app over MCP. Reached only
 // by redirect from the API's /authorize endpoint (backend-node src/mcp/), so
 // it has nothing to rank: noindex, and not in sitemap.js.
 export const metadata = buildMetadata({
   title: "Connect Auralith Forge — Authorize",
-  description: "Allow ChatGPT to use your Auralith Forge account to master tracks.",
+  description: "Allow an AI app to use your Auralith Forge account to master tracks.",
   path: "/connect/authorize",
   noindex: true,
 });

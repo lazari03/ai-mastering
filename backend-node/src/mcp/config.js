@@ -53,15 +53,22 @@ export function loadMcpConfig(env = process.env) {
     // existing jobs.db / analytics.db, so it survives container recreation.
     dbPath: env.MCP_DB_PATH || path.join(process.cwd(), "data", "mcp.db"),
     // Exact redirect URIs (or prefix patterns ending in "*") a dynamically
-    // registered client may use. ChatGPT's documented callbacks are the
-    // default; MCP_OAUTH_EXTRA_REDIRECT_URIS adds test clients (e.g. the
+    // registered client may use. ChatGPT's and Claude's documented callbacks
+    // are the default; MCP_OAUTH_EXTRA_REDIRECT_URIS adds test clients (e.g. the
     // MCP Inspector's http://localhost:6274/oauth/callback) — never set
     // that in production.
     redirectUriAllowlist: [
       "https://chatgpt.com/connector_platform_oauth_redirect",
       "https://chatgpt.com/connector/oauth/*",
+      "https://claude.ai/api/mcp/auth_callback",
+      "https://claude.com/api/mcp/auth_callback",
       ...list(env.MCP_OAUTH_EXTRA_REDIRECT_URIS),
     ],
+    // Claude Code is a native client: it listens on http://localhost:<random
+    // port>/callback (RFC 8252 §7.3), which no fixed allowlist entry can
+    // match. Only that exact loopback shape is accepted — see
+    // isLoopbackCallback() in oauthProvider.js.
+    allowLoopbackRedirects: bool(env.MCP_ALLOW_LOOPBACK_REDIRECTS, true),
     accessTokenTtlS: num(env.MCP_ACCESS_TOKEN_TTL_S, 3600),
     refreshTokenTtlS: num(env.MCP_REFRESH_TOKEN_TTL_S, 30 * 86400),
     // Absolute lifetime of one consent (grant), across refresh rotations.

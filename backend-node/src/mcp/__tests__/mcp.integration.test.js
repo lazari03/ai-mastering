@@ -133,11 +133,11 @@ async function registerClient(body = {}) {
   return { status: res.status, body: await res.json() };
 }
 
-async function authorize(client, { uid, challenge, scope, resource = `${base}/mcp`, approve = true, state = "st-1" }) {
+async function authorize(client, { uid, challenge, scope, resource = `${base}/mcp`, approve = true, state = "st-1", redirectUri = CHATGPT_REDIRECT }) {
   const url = new URL(`${base}/authorize`);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", client.client_id);
-  url.searchParams.set("redirect_uri", CHATGPT_REDIRECT);
+  url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("state", state);
@@ -339,6 +339,38 @@ test("DCR refuses redirect URIs outside the allowlist", async () => {
   assert.match(good.body.client_id, /^afc_/);
   assert.ok(good.body.client_secret, "confidential client gets its secret once");
   assert.equal(good.body.client_secret_expires_at, 0);
+});
+
+test("Claude and Claude Code callbacks register; loopback lookalikes don't", async () => {
+  for (const uri of ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback", "http://localhost:3118/callback", "http://127.0.0.1:50123/callback"]) {
+    assert.equal((await registerClient({ redirect_uris: [uri] })).status, 201, uri);
+  }
+  for (const uri of [
+    "http://localhost.evil.example/callback",
+    "http://localhost:80@evil.example/callback",
+    "http://evil.example/callback",
+    "http://localhost:3118/other",
+    "http://localhost:3118/callback?next=x",
+    "https://claude.ai/api/mcp/auth_callback/x",
+  ]) {
+    assert.equal((await registerClient({ redirect_uris: [uri] })).status, 400, uri);
+  }
+});
+
+test("Claude Code: public client completes OAuth over a loopback redirect and calls a tool", async () => {
+  const redirectUri = "http://localhost:3118/callback";
+  const uid = newUser();
+  const { body: client } = await registerClient({ client_name: "Claude Code", redirect_uris: [redirectUri], token_endpoint_auth_method: "none" });
+  assert.equal(client.client_secret, undefined);
+  const { verifier, challenge } = pkce();
+  const auth = await authorize(client, { uid, challenge, redirectUri });
+  assert.equal(auth.info.is_loopback, true);
+  assert.equal(auth.redirect.origin + auth.redirect.pathname, redirectUri);
+  const tok = await token(client, { grant_type: "authorization_code", code: auth.params.code, code_verifier: verifier, redirect_uri: redirectUri, resource: `${base}/mcp` });
+  assert.equal(tok.status, 200, JSON.stringify(tok.body));
+  const mcp = await mcpClient(tok.body.access_token);
+  assert.equal((await call(mcp, "get_account")).isError, false);
+  await mcp.close();
 });
 
 test("authorization: consent page sees the client; approval returns code + state + iss; wrong resource is refused", async () => {
