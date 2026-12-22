@@ -188,6 +188,21 @@ export default function HomeClient() {
         </div>
       </section>
 
+      <section className="my-8 flex flex-col gap-5 rounded-3xl border border-black/10 bg-black/[0.025] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div>
+          <p className="eyebrow m-0">Auralith Forge × ChatGPT</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {lang === "sq" ? "Nis masterizimin nga ChatGPT" : "Start your next master in ChatGPT"}
+          </h2>
+          <p className="mt-2 text-sm text-text-secondary">
+            {lang === "sq" ? "Kërko një lidhje për ngarkim dhe kontrollo ecurinë e këngës në bisedë." : "Ask for an upload link, start mastering and check your track’s progress in the same conversation."}
+          </p>
+        </div>
+        <Link href="/chatgpt" className="shrink-0 self-start rounded-full bg-black px-6 py-3 text-sm font-semibold text-white sm:self-center">
+          {lang === "sq" ? "Si ta lidhësh" : "See how to connect"} →
+        </Link>
+      </section>
+
       <HearTheDifference />
       {/* Publish only approved customer quotes, alongside the audio evidence. */}
       <Testimonials />
@@ -464,10 +479,11 @@ export default function HomeClient() {
       <section id="faq" className="reveal mt-24 scroll-mt-28">
         <SectionHeading eyebrow={t("faq.eyebrow")} title={t("faq.title")} />
         <div className="mt-10 columns-1 sm:columns-2 sm:gap-14">
-          {FAQ_KEYS.map((k) => (
+          {FAQ_KEYS.slice(0, 3).map((k) => (
             <FaqItem key={k} t={t} qKey={k} />
           ))}
         </div>
+        <Link href="/faq" className="mt-6 inline-block font-semibold underline underline-offset-4">{lang === "sq" ? "Të gjitha pyetjet" : "View all questions"} →</Link>
       </section>
 
       {/* Closes the visible/white rhythm on a visible band (faq above is
@@ -481,6 +497,7 @@ export default function HomeClient() {
           {t("contact.emailLabel")}:{" "}
           <EmailLink className="text-text-primary underline decoration-black/20 underline-offset-[5px] transition-colors hover:text-accent hover:decoration-accent/40" />
         </p>
+        <Link href="/contact" className="mt-4 inline-block font-semibold underline underline-offset-4">{t("nav.contact")} →</Link>
       </section>
 
       {/* Service-provider disclosure (delivery, checkout, photo licensing).

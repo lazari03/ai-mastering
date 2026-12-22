@@ -23,7 +23,7 @@ export const metadata = buildMetadata({
 
 // Same text the visible FAQ renders (content/homeFaq.js feeds both), so the
 // FAQPage structured data can't drift from what's on the page.
-const FAQ_ITEMS = HOME_FAQ.map(({ q, a }) => ({ question: q, answer: a }));
+const FAQ_ITEMS = HOME_FAQ.slice(0, 3).map(({ q, a }) => ({ question: q, answer: a }));
 
 export default function HomePage() {
   return (

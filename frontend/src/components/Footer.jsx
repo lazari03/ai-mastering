@@ -65,6 +65,7 @@ export default function Footer() {
           <Column title={t("footer.col.product")}>
             <FooterLink href="/ai-mastering-online">{t("footer.link.aiMasteringOnline")}</FooterLink>
             <FooterLink href="/tools">{t("footer.link.allTools")}</FooterLink>
+            <FooterLink href="/chatgpt">Auralith Forge for ChatGPT</FooterLink>
             <FooterLink href="/pricing">{t("footer.link.pricing")}</FooterLink>
             <FooterLink href="/about">{t("footer.link.about")}</FooterLink>
             <FooterLink href="/login?mode=signup">{t("footer.link.openApp")}</FooterLink>
@@ -92,14 +93,14 @@ export default function Footer() {
             <FooterLink href="/vs/landr">Auralith {t("footer.link.vsLandr")}</FooterLink>
             <FooterLink href="/vs/emastered">Auralith {t("footer.link.vsEmastered")}</FooterLink>
             <FooterLink href="/vs/bandlab">Auralith {t("footer.link.vsBandlab")}</FooterLink>
-            <FooterLink href="/#faq">{t("footer.link.faq")}</FooterLink>
+            <FooterLink href="/faq">{t("footer.link.faq")}</FooterLink>
           </Column>
 
           <Column title={t("footer.col.legal")}>
             <FooterLink href="/terms">{t("footer.legal.terms")}</FooterLink>
             <FooterLink href="/privacy">{t("footer.legal.privacy")}</FooterLink>
             <FooterLink href="/refund">{t("footer.legal.refund")}</FooterLink>
-            <FooterLink href="/#contact">{t("footer.link.contact")}</FooterLink>
+            <FooterLink href="/contact">{t("footer.link.contact")}</FooterLink>
           </Column>
         </div>
 

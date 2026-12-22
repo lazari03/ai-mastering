@@ -13,14 +13,12 @@ import { trackEvent } from "@/lib/analytics";
 
 const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
 
-// Absolute paths ("/#faq", not "#faq") so the same header works on every
-// route: on the homepage they are in-page jumps, elsewhere they navigate
-// home and scroll to the section.
 const NAV_LINKS = [
+  { href: "/chatgpt", key: "ChatGPT", label: "ChatGPT" },
   { href: CTA.pricing, key: "nav.pricing" },
   { href: CTA.blog, key: "nav.blog" },
-  { href: "/#faq", key: "nav.faq" },
-  { href: "/#contact", key: "nav.contact" },
+  { href: "/faq", key: "nav.faq" },
+  { href: "/contact", key: "nav.contact" },
 ];
 
 // Short glyphs per Studio group — gives the mega menu and the mobile
@@ -79,7 +77,7 @@ function trackOpenApp(location) {
  * Open App. The Studio panel opens on hover (pointer devices) or click,
  * and closes on Escape / outside click / navigation.
  *
- * Below lg: logo, a compact Open App and a menu button that opens a
+ * Below xl: logo, a compact Open App and a menu button that opens a
  * full-screen sheet — primary task first ("Master a track"), then the
  * Studio as an accordion, then page links, then account + language.
  */
@@ -157,7 +155,7 @@ export default function SiteHeader() {
   // The sheet is a lg-only affordance; resizing past it must release the lock.
   useEffect(() => {
     if (!menuOpen || typeof window === "undefined") return undefined;
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia("(min-width: 1280px)");
     const onChange = (e) => e.matches && setMenuOpen(false);
     mq.addEventListener?.("change", onChange);
     return () => mq.removeEventListener?.("change", onChange);
@@ -223,8 +221,8 @@ export default function SiteHeader() {
           </Link>
 
           {/* Desktop primary nav */}
-          <nav aria-label={t("nav.primary")} className="hidden items-center gap-0.5 lg:flex">
-            <Link href={MASTERING_DROPZONE} className={navItemClass(false)}>
+          <nav aria-label={t("nav.primary")} className="hidden items-center gap-0.5 xl:flex">
+            <Link href="/ai-mastering-online" aria-current={pathname === "/ai-mastering-online" ? "page" : undefined} className={navItemClass(pathname === "/ai-mastering-online")}>
               {t("nav.mastering")}
             </Link>
             <div onPointerEnter={openOnHover} onPointerLeave={closeOnLeave}>
@@ -254,7 +252,7 @@ export default function SiteHeader() {
               const active = isActive(link.href);
               return (
                 <Link key={link.key} href={link.href} aria-current={active ? "page" : undefined} className={navItemClass(active)}>
-                  {t(link.key)}
+                  {link.label || t(link.key)}
                   {active ? activeDot : null}
                 </Link>
               );
@@ -288,7 +286,7 @@ export default function SiteHeader() {
               aria-expanded={menuOpen}
               aria-controls={sheetId}
               aria-label={menuOpen ? t("app.closeMenu") : t("app.menu")}
-              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.045] transition-transform duration-500 ${EASE} active:scale-95 sm:h-10 sm:w-10 lg:hidden`}
+              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.045] transition-transform duration-500 ${EASE} active:scale-95 sm:h-10 sm:w-10 xl:hidden`}
             >
               <span className={`absolute h-px w-4 bg-text-primary transition-transform duration-500 ${EASE} ${menuOpen ? "rotate-45" : "-translate-y-[3px]"}`} />
               <span className={`absolute h-px w-4 bg-text-primary transition-transform duration-500 ${EASE} ${menuOpen ? "-rotate-45" : "translate-y-[3px]"}`} />
@@ -300,7 +298,7 @@ export default function SiteHeader() {
             id={studioPanelId}
             onPointerEnter={openOnHover}
             onPointerLeave={closeOnLeave}
-            className={`absolute left-0 right-0 top-[calc(100%+10px)] hidden overflow-hidden rounded-[28px] border border-black/[0.07] bg-bg shadow-[var(--shadow-ambient-lifted)] transition-all duration-300 ${EASE} lg:block ${
+            className={`absolute left-0 right-0 top-[calc(100%+10px)] hidden overflow-hidden rounded-[28px] border border-black/[0.07] bg-bg shadow-[var(--shadow-ambient-lifted)] transition-all duration-300 ${EASE} xl:block ${
               studioOpen ? "visible translate-y-0 opacity-100" : "invisible -translate-y-1 opacity-0"
             }`}
           >
@@ -377,7 +375,7 @@ export default function SiteHeader() {
           this fixed layer. Always mounted so the close animation plays. */}
       <div
         id={sheetId}
-        className={`fixed inset-0 z-40 lg:hidden ${menuOpen ? "pointer-events-auto" : "pointer-events-none"}`}
+        className={`fixed inset-0 z-40 xl:hidden ${menuOpen ? "pointer-events-auto" : "pointer-events-none"}`}
         aria-hidden={!menuOpen}
         inert={!menuOpen}
       >
@@ -463,6 +461,7 @@ export default function SiteHeader() {
 
           {/* Page links */}
           <nav aria-label={t("nav.primary")} className="mt-4 grid grid-cols-2 gap-2">
+            <Link tabIndex={sheetTab} href="/ai-mastering-online" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm font-medium">{t("nav.mastering")}</Link>
             {NAV_LINKS.map((link) => {
               const active = isActive(link.href);
               return (
@@ -474,7 +473,7 @@ export default function SiteHeader() {
                   aria-current={active ? "page" : undefined}
                   className="flex items-center justify-between rounded-2xl border border-black/[0.07] px-4 py-3.5 text-[15px] font-medium text-text-primary active:bg-black/[0.04] aria-[current=page]:bg-black/[0.045]"
                 >
-                  {t(link.key)}
+                  {link.label || t(link.key)}
                   <span aria-hidden="true" className="text-text-secondary">→</span>
                 </Link>
               );
