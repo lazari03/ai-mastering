@@ -27,8 +27,9 @@ function isSupportedAudio(file) {
   return /^audio\//.test(file.type || "");
 }
 
-export default function FileDropzone({ id, label, fileName, onChange, onRemove, accept = DEFAULT_ACCEPT, compact = false, inline = false }) {
+export default function FileDropzone({ id, label, fileName, onChange, onRemove, accept = DEFAULT_ACCEPT, compact = false, inline = false, heroContent }) {
   const selected = Boolean(fileName);
+  const hero = heroContent && !selected;
   // True while a file is being dragged over the zone — drives the visual
   // "yes, you can drop here" affordance. dragenter/dragleave fire on every
   // child crossing, so a depth counter (not a boolean) is what keeps the
@@ -79,7 +80,7 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
       }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
-      className={`rounded-2xl border text-center transition ${
+      className={hero ? `rounded-3xl border border-dashed text-center text-white transition focus-within:ring-2 focus-within:ring-white ${dragging ? "border-white bg-indigo-300/15" : "border-indigo-200/40 hover:border-indigo-200/75 hover:bg-white/[0.025]"}` : `rounded-2xl border text-center transition ${
         dragging
           ? "border-accent bg-accent/[0.08] shadow-[0_0_20px_rgba(130,117,255,0.2)]"
           : selected
@@ -98,9 +99,13 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
           event.currentTarget.value = "";
         }}
         onChange={accept_}
-        className="hidden"
+        className={hero ? "sr-only" : "hidden"}
       />
-      {inline ? (
+      {hero ? (
+        <label htmlFor={id} className="flex cursor-pointer flex-col items-center px-4 py-6 sm:px-6 sm:py-9">
+          {heroContent(touch)}
+        </label>
+      ) : inline ? (
         <div className="flex items-center gap-3">
           <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-black/[0.045] text-sm text-text-primary">
@@ -178,7 +183,7 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
         </div>
       )}
       {touch && !compact && !selected ? (
-        <div className="mt-4 flex flex-col items-center gap-2 border-t border-border-subtle pt-4">
+        <div className={hero ? "flex flex-col items-center gap-2 px-4 pb-4 text-white/75" : "mt-4 flex flex-col items-center gap-2 border-t border-border-subtle pt-4"}>
           {ios ? (
             <p className="m-0 max-w-[36ch] text-[11px] leading-relaxed text-text-secondary">
               Recorded in Voice Memos? Tap Share → Save to Files, then choose it here.
@@ -188,7 +193,7 @@ export default function FileDropzone({ id, label, fileName, onChange, onRemove, 
         </div>
       ) : null}
       {rejected ? (
-        <p role="alert" className="mx-auto mt-3 max-w-[46ch] rounded-xl border border-red-600/25 bg-red-600/[0.05] px-3 py-2 text-left text-xs leading-relaxed text-red-800">
+        <p role="alert" className={hero ? "mx-auto mb-4 max-w-[46ch] break-words px-3 text-xs text-red-200" : "mx-auto mt-3 max-w-[46ch] rounded-xl border border-red-600/25 bg-red-600/[0.05] px-3 py-2 text-left text-xs leading-relaxed text-red-800"}>
           <strong className="font-semibold">{rejected}</strong> isn&apos;t an audio file we can read. Use WAV, AIFF, FLAC, MP3, M4A, AAC, OGG,
           WMA, MP4 or WebM.
         </p>

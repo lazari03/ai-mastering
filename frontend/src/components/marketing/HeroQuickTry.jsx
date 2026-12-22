@@ -209,18 +209,39 @@ export default function HeroQuickTry() {
     setError("");
   };
 
-  return (
-    <div className="bezel bezel-on-dark relative z-10 w-full">
-      <div className="bezel-core hero-glass p-3.5 sm:p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="m-0 text-[13px] font-semibold text-text-primary">{t("heroTry.title")}</p>
-          <p className="m-0 text-[11px] font-medium text-text-secondary">{t("heroTry.noSignup")}</p>
-        </div>
+  const idle = !input && !file && !isLoading && !error;
 
-        <div id="mastering-dropzone" className="mt-2.5 scroll-mt-32">
+  return (
+    <div className={idle ? "relative z-10 w-full text-white" : "bezel bezel-on-dark relative z-10 w-full"}>
+      <div className={idle ? "" : "bezel-core hero-glass p-3.5 sm:p-4"}>
+        {!idle && (
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="m-0 text-[13px] font-semibold text-text-primary">{t("heroTry.title")}</p>
+            <p className="m-0 text-[11px] font-medium text-text-secondary">{t("heroTry.noSignup")}</p>
+          </div>
+        )}
+        <div id="mastering-dropzone" className={idle ? "scroll-mt-32" : "mt-2.5 scroll-mt-32"}>
           <FileDropzone
             id="heroQuickTryInput"
             inline
+            heroContent={idle ? (touch) => (
+              <>
+                <svg aria-hidden="true" viewBox="0 0 500 84" fill="none" stroke="currentColor" strokeLinecap="round" className="w-full max-w-[34rem] text-indigo-300">
+                  {[1, -1].map((side) => (
+                    <g key={side} transform={`translate(250 42) scale(${side} 1)`}>
+                      {Array.from({ length: 53 }, (_, i) => {
+                        const h = (1 - i / 53) * (3 + 10 * Math.sin(i * 0.34) ** 2 + 35 * Math.exp(-(((i - 17) / 5) ** 2))) * (0.75 + 0.25 * Math.cos(i * 2.3));
+                        return <path key={i} d={`M${36 + i * 4} ${-h}v${2 * h}`} opacity={1 - i / 57} strokeWidth="1.6" />;
+                      })}
+                    </g>
+                  ))}
+                  <path d="M250 49V26m-10 10 10-10 10 10m-26 10v10h32V46" stroke="white" strokeWidth="2.5" strokeLinejoin="round" />
+                </svg>
+                <span className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">{t(touch ? "heroTry.title" : "app.home.dropTitle")}</span>
+                <span className="mt-5 rounded-full bg-[#f5f3ef] px-8 py-3 text-sm font-semibold text-black">{t("app.home.chooseFile")}</span>
+                <span className="mt-4 text-xs leading-relaxed text-white/75">{t("heroTry.hint")} · {t("heroTry.noSignup")}</span>
+              </>
+            ) : undefined}
             fileName={input === "upload" ? file?.name : null}
             onChange={(event) => {
               const next = event.target.files?.[0];
@@ -228,29 +249,38 @@ export default function HeroQuickTry() {
             }}
             onRemove={reset}
           />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-secondary">
-            {isLoading ? (
-              <span className="inline-flex items-center gap-2" role="status">
-                <Spinner size={12} /> {uploadStatusText(t, upload, t("lufsMeter.analyzing"))}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-3 w-3 shrink-0">
-                  <rect x="5" y="11" width="14" height="10" rx="2" />
-                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                </svg>
-                {t("heroTry.hint")}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={trySample}
-              disabled={isLoading}
-              className="font-medium text-text-primary underline decoration-white/25 underline-offset-4 transition hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
-            >
+          {idle ? (
+            <button type="button" onClick={trySample} className="mx-auto mt-3 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm text-white/85 hover:text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="11" /><path d="M10 8v8l6-4z" />
+              </svg>
               {t("heroTry.sample")}
             </button>
-          </div>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-secondary">
+              {isLoading ? (
+                <span className="inline-flex items-center gap-2" role="status">
+                  <Spinner size={12} /> {uploadStatusText(t, upload, t("lufsMeter.analyzing"))}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-3 w-3 shrink-0">
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                  {t("heroTry.hint")}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={trySample}
+                disabled={isLoading}
+                className="font-medium text-text-primary underline decoration-white/25 underline-offset-4 transition hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("heroTry.sample")}
+              </button>
+            </div>
+          )}
         </div>
 
         {error ? (
@@ -326,7 +356,7 @@ export default function HeroQuickTry() {
           </>
         ) : null}
 
-        <p className="m-0 mt-3 text-[11px] text-text-secondary">
+        {!idle && <p className="m-0 mt-3 text-[11px] text-text-secondary">
           {t("heroTry.masterLead")}{" "}
           <Link
             href={CTA.signup}
@@ -336,7 +366,7 @@ export default function HeroQuickTry() {
             {t("hero.ctaPrimary")}
           </Link>{" "}
           · {t("hero.ctaReassurance")}
-        </p>
+        </p>}
       </div>
 
       {gate?.kind === "master" ? (
