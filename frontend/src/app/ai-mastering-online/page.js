@@ -1,3 +1,6 @@
+import GenreDemo from "@/components/marketing/GenreDemo";
+import { BEFORE_AFTER_DEMOS } from "@/lib/beforeAfterDemos";
+import { DEMO_MASTER } from "@/content/demoMaster";
 import Link from "next/link";
 
 import RelatedTools from "@/components/site/RelatedTools";
@@ -22,7 +25,7 @@ import { buildMetadata, JsonLd, faqJsonLd, organizationJsonLd, SITE_NAME } from 
 // "best online mastering service" rising +1–5%. The homepage owns the bare
 // "free online mastering" cluster; this page owns the AI + service framing.
 export const metadata = buildMetadata({
-  title: `Free AI Mastering Online — Online Mastering Service | ${SITE_NAME}`,
+  title: `AI Music Mastering — Hear a Level-Matched Example | ${SITE_NAME}`,
   description:
     "AI mastering online that analyzes your mix first: genre-aware loudness targets, level-matched A/B and codec preview. 1 free master, no card.",
   path: "/ai-mastering-online",
@@ -115,6 +118,25 @@ export default function AiMasteringOnlinePage() {
           </>
         }
       />
+
+      <Section id="hear-it" eyebrow="Case study · Maya" title="What changed in this pop mix?" intro="Play the same passage twice. Follow the vocal on the first listen and the drum attacks on the second. The player starts with loudness matched.">
+        <GenreDemo demo={BEFORE_AFTER_DEMOS[0]} />
+        <table className="mt-6 w-full max-w-[720px] text-left text-sm">
+          <caption className="pb-3 text-left">Measurements before MP3 encoding</caption>
+          <thead><tr><th scope="col">Measurement</th><th scope="col">Mix</th><th scope="col">Master</th></tr></thead>
+          <tbody>
+            {[["Integrated LUFS", "integrated_lufs"], ["True peak (dBTP)", "true_peak_db"], ["Loudness range (LU)", "loudness_range_lu"]].map(([name, key]) => (
+              <tr key={key} className="border-b border-border-subtle">
+                <th scope="row" className="py-3 font-medium">{name}</th>
+                <td>{DEMO_MASTER.analysis_before[key].toFixed(2)}</td>
+                <td>{DEMO_MASTER.analysis_after[key].toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-5 max-w-prose">The master gained {(DEMO_MASTER.after_lufs - DEMO_MASTER.before_lufs).toFixed(2)} LU in integrated loudness. Its loudness range changed by just {Math.abs(DEMO_MASTER.analysis_before.loudness_range_lu - DEMO_MASTER.analysis_after.loudness_range_lu).toFixed(2)} LU. That measures longer shifts in level. Listen to the snare to judge individual hits.</p>
+        <Link className="mt-4 inline-block underline" href="/lufs-meter">Measure your own mix →</Link>
+      </Section>
 
       <Section title="How adaptive mastering works">
         <Steps steps={HOW} />
