@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 import { toClientError } from "../services/clientError.js";
-import { decideMasterCharge } from "../services/masterEntitlement.js";
+import { chatMasterDecision, paidPlan } from "./paidAccess.js";
 import { partsFor } from "../services/reservationLedger.js";
 import { STEM_MONTHLY_LIMIT } from "../services/entitlementsService.js";
 import { ToolError } from "./toolError.js";
@@ -322,8 +322,8 @@ export function createJobRunner(deps) {
     });
     const plan = userData ? planFromUserData(userData) : "free";
     const snapshot = userData ? entitlementsFromUserData(userData, plan) : null;
-    const decision = decideMasterCharge({ plan, snapshot, tier: settings.tier, useStemSeparation: false });
-    if (!decision.ok) throw new ToolError(decision.code, decision.detail, { retryable: false, details: { plan } });
+    const decision = chatMasterDecision({ plan, snapshot, tier: settings.tier });
+    if (!decision.ok) throw new ToolError(decision.code, decision.detail, { retryable: decision.code === "billing_unavailable", details: { plan } });
 
     // Atomic claim of the idempotency key (two identical concurrent calls:
     // exactly one creates the job, the other gets it back).
@@ -337,14 +337,17 @@ export function createJobRunner(deps) {
     const parts = partsFor({ plan, quotaLimit: decision.quotaLimit, stemLimit: STEM_MONTHLY_LIMIT, needs: decision.needs });
     let reservation;
     try {
-      reservation = await ledger.reserve({ reservationId: jobId, uid, plan, jobId, parts });
+      reservation = await ledger.reserve({ reservationId: jobId, uid, plan, jobId, parts, validateUser: (current) => {
+        const currentPlan = planFromUserData(current);
+        return currentPlan === plan && (decision.needs.master === "credit" || paidPlan(currentPlan));
+      } });
     } catch (error) {
       log.error?.("MCP render reservation failed, refusing:", error.message);
       store.markJobFailed(jobId, "billing_unavailable", "Couldn't confirm your plan right now. Nothing was charged — try again in a minute.", true);
       throw new ToolError("billing_unavailable", "Couldn't confirm your plan right now. Nothing was charged — try again in a minute.", { retryable: true });
     }
     if (!reservation.ok) {
-      const message = "Your last available master was just used by another render. Buy a single master or upgrade in Settings → Billing on auralithforge.app.";
+      const message = reservation.failed === "entitlement_changed" ? "Your plan changed while preparing this master. Check your account and try again." : "Your last available master was just used by another render. Buy a single master or upgrade in Settings → Billing on auralithforge.app.";
       store.markJobFailed(jobId, "quota_exhausted", message, false);
       throw new ToolError("quota_exhausted", message, { retryable: false, details: { plan } });
     }

@@ -101,6 +101,7 @@ export function loadMcpConfig(env = process.env) {
     rateLimits: {
       requests: num(env.MCP_RATE_REQUESTS_PER_15M, 300),
       uploads: num(env.MCP_RATE_UPLOADS_PER_15M, 30),
+      analyses: num(env.MCP_RATE_ANALYSES_PER_15M, 5),
       masters: num(env.MCP_RATE_MASTERS_PER_15M, 20),
       // The upload page/PUT and download links are opened in the person's
       // own browser, so these are keyed by IP (not OpenAI's).

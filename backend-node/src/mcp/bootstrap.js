@@ -6,7 +6,7 @@ import { settings } from "../config/settings.js";
 import { createLedger } from "../services/reservationLedger.js";
 import { readUserData, entitlementsFromUserData } from "../services/entitlementsService.js";
 import { planFromUserData, subscriptionStatusFromUserData } from "../services/polarService.js";
-import { processMastering, deleteJobFiles, cancelPythonJob } from "../services/masteringService.js";
+import { processMastering, deleteJobFiles, cancelPythonJob, postMultipartToPython } from "../services/masteringService.js";
 import { recordJob, deleteJob, ownsJob, getJob } from "../services/jobsService.js";
 import { getMixPresetByName } from "../services/presetsService.js";
 import { recordServerEvent } from "../services/analyticsService.js";
@@ -57,6 +57,7 @@ export function bootstrapMcp() {
       subscriptionStatusFromUserData,
       entitlementsFromUserData,
       processMastering,
+      analyzeAudio: (mode, file) => postMultipartToPython(mode === "chords" ? "/analyze-chords" : "/analyze", { files: { file } }),
       recordJob,
       deleteJob,
       deleteJobFiles,

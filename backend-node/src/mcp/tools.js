@@ -8,17 +8,21 @@ import { CATEGORIES, DELIVERY_KEYS, FLAVOURS_BY_CATEGORY, GENRES, STYLES, TAGS }
 import { ADMIN_SCOPE, MCP_SCOPES, SUPPORTED_UPLOAD_EXTS } from "./config.js";
 import { ANALYTICS_REPORTS, runAnalyticsReport } from "./siteAnalytics.js";
 import { ToolError } from "./toolError.js";
+import { chatMasterDecision, hasPaidDelivery, paidPlan, PAID_REQUIRED, requireChatAllowance } from "./paidAccess.js";
+import { importChatAttachment } from "./chatAttachment.js";
+import { analyzeChatAudio } from "./chatAnalysis.js";
 
-// The five MCP tools, plus get_site_analytics for admin connections only. A fresh McpServer is built per HTTP request
+// The MCP tools, plus get_site_analytics for admin connections only. A fresh McpServer is built per HTTP request
 // (stateless Streamable HTTP), so nothing about one user's call can leak
 // into another's: the only identity a handler ever sees is the uid from the
 // verified OAuth access token (extra.authInfo), and every lookup below is
 // scoped to it.
 
 const PLAN_NAMES = { free: "Free", indie: "Indie", studio: "Studio", pro: "All-Access" };
-const UPLOAD_ID = z.string().regex(/^[a-f0-9]{32}$/, "upload_id is the 32-character id returned by create_upload");
+const UPLOAD_ID = z.string().regex(/^[a-f0-9]{32}$/, "upload_id is the 32-character id returned by upload_chat_audio or create_upload");
 const JOB_ID = z.string().regex(/^[a-f0-9]{32}$/, "job_id is the 32-character id returned by start_mastering");
 
+const ChatFile = z.object({ download_url: z.string(), file_id: z.string(), mime_type: z.string().optional(), file_name: z.string().optional() }).strict();
 const ErrorShape = z.object({ code: z.string(), message: z.string(), retryable: z.boolean() }).passthrough();
 
 function iso(ms) {
@@ -78,7 +82,7 @@ function jobView(job) {
 }
 
 export function buildMcpServer({ auth, deps }) {
-  const { config, store, limiter, jobRunner, signedUrls, readUserData, planFromUserData, subscriptionStatusFromUserData, entitlementsFromUserData, getMixPresetByName, jobsService, analyticsReports, now = () => Date.now() } = deps;
+  const { config, store, limiter, jobRunner, ledger, uploadDir, attachmentFetch, signedUrls, readUserData, planFromUserData, subscriptionStatusFromUserData, entitlementsFromUserData, getMixPresetByName, jobsService, analyticsReports, now = () => Date.now() } = deps;
   const uid = auth.extra.uid;
 
   const server = new McpServer(
@@ -86,7 +90,7 @@ export function buildMcpServer({ auth, deps }) {
     {
       instructions:
         "Auralith Forge masters music tracks with its own adaptive mastering engine, using the signed-in user's Auralith Forge plan and quota. " +
-        "Workflow: create_upload (gives the user a link to upload their audio file) → after the user says the upload is done, start_mastering → poll get_job_status every ~15 s until completed → get_master_result for loudness/true-peak measurements and a temporary WAV download link. " +
+        "Always check get_account first. For free source loudness, key, BPM or chord analysis use analyze_chat_audio with an attached audio file, without producing or playing a preview. Free previews and free trials are website-only; a paid plan with allowance or a purchased credit is required to master in chat. Workflow: ask the user to attach an audio file in ChatGPT, pass that attachment to upload_chat_audio (never invent a URL; do not use the legacy browser upload if the client supports files), then confirm paid mastering settings before start_mastering → poll get_job_status every ~15 s → get_master_result for the paid WAV download and measurements. " +
         "Never invent upload ids or job ids; never call start_mastering twice for the same request (it is idempotent, but each new request may use a master from the user's quota).",
     },
   );
@@ -116,12 +120,12 @@ export function buildMcpServer({ auth, deps }) {
       scope: MCP_SCOPES.read,
       title: "Get Auralith Forge account",
       description:
-        "Returns the connected Auralith Forge account’s plan, subscription status, remaining mastering allowance, purchased credits, Professional engine eligibility, and upload limits. Use when the user asks about these account details.",
+        "Returns the connected Auralith Forge account’s plan, subscription status, remaining mastering allowance, purchased credits, Professional engine eligibility, and upload limits. Always call before accepting a file or starting paid mastering. Free website trial credits do not unlock chat mastering.",
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({
         account: z.object({ plan: z.string(), plan_name: z.string() }),
         subscription: z.object({ active: z.boolean(), status: z.string().nullable(), current_period_end: z.string().nullable() }),
-        masters: z.object({ used: z.number(), remaining: z.number(), limit: z.number(), resets_monthly: z.boolean(), extra_credits: z.number(), can_master_now: z.boolean() }),
+        masters: z.object({ used: z.number(), remaining: z.number(), limit: z.number(), resets_monthly: z.boolean(), extra_credits: z.number(), can_master_now: z.boolean(), website_free_trial_remaining: z.number(), chat_mastering_reason: z.string().nullable() }),
         professional_tier_available: z.boolean(),
         limits: z.object({ max_upload_mb: z.number(), max_duration_minutes: z.number(), supported_formats: z.array(z.string()), output_format: z.string() }),
       }),
@@ -138,25 +142,75 @@ export function buildMcpServer({ auth, deps }) {
       const plan = planFromUserData(data);
       const sub = subscriptionStatusFromUserData(data);
       const ent = entitlementsFromUserData(data, plan);
+      const decision = chatMasterDecision({ plan, snapshot: ent });
       const out = {
         account: { plan, plan_name: PLAN_NAMES[plan] || plan },
         subscription: { active: Boolean(sub.active), status: sub.status || null, current_period_end: sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd?.toDate ? sub.currentPeriodEnd.toDate() : sub.currentPeriodEnd).toISOString() : null },
         masters: {
-          used: ent.masterQuota.used,
-          remaining: ent.masterQuota.remaining,
-          limit: ent.masterQuota.limit,
+          used: paidPlan(plan) ? ent.masterQuota.used : 0,
+          remaining: paidPlan(plan) ? ent.masterQuota.remaining : 0,
+          limit: paidPlan(plan) ? ent.masterQuota.limit : 0,
           resets_monthly: ent.masterQuota.resets,
           extra_credits: ent.extraCredits,
-          can_master_now: ent.masterQuota.remaining > 0 || ent.extraCredits > 0,
+          can_master_now: decision.ok,
+          website_free_trial_remaining: paidPlan(plan) ? 0 : ent.masterQuota.remaining,
+          chat_mastering_reason: decision.ok ? null : decision.detail,
         },
         professional_tier_available: plan === "studio" || plan === "pro",
         limits: { max_upload_mb: config.maxUploadMb, max_duration_minutes: config.maxDurationMinutes, supported_formats: SUPPORTED_UPLOAD_EXTS.map((e) => e.slice(1)), output_format: "wav" },
       };
       const quotaText = out.masters.can_master_now
-        ? `${out.masters.remaining} of ${out.masters.limit} masters left${out.masters.resets_monthly ? " this month" : " (one-time free trial)"}${out.masters.extra_credits ? `, plus ${out.masters.extra_credits} single-master credit(s)` : ""}.`
-        : "No masters left on this plan right now.";
+        ? (paidPlan(plan) ? `${out.masters.remaining} of ${out.masters.limit} paid-plan masters left this month${out.masters.extra_credits ? `, plus ${out.masters.extra_credits} purchased credit(s)` : ""}.` : `${out.masters.extra_credits} purchased master credit(s) left in chat.`)
+        : decision.detail;
       return ok(out, `Plan: ${out.account.plan_name}. ${quotaText}`);
     },
+  );
+
+  // ---- Direct ChatGPT attachments (no external upload form) ---------------
+  tool(
+    "upload_chat_audio",
+    {
+      scope: MCP_SCOPES.write,
+      budget: "uploads",
+      title: "Upload attached audio",
+      description: "Use the audio file attached in this ChatGPT conversation. Requires an available paid-plan master or purchased credit. Checks allowance before receiving the file; does not spend it. Do not accept a pasted web URL. After importing, confirm the mastering settings before starting the job.",
+      inputSchema: z.object({ file: ChatFile }).strict(),
+      outputSchema: z.object({
+        upload_id: UPLOAD_ID, status: z.literal("uploaded"), filename: z.string(),
+        size_bytes: z.number(), duration_s: z.number().nullable(), format: z.string(), next_step: z.string(),
+      }),
+      annotations: { title: "Upload attached audio", readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false },
+      _meta: { ...securityMeta(MCP_SCOPES.write, "Receiving your audio…", "Audio received"), "openai/fileParams": ["file"] },
+    },
+    async ({ file }) => {
+      await requireChatAllowance(uid, deps);
+      const out = await importChatAttachment({ file, uid, store, config, uploadDir, fetchImpl: attachmentFetch, now });
+      return ok(out, "Audio received directly from ChatGPT. No credit used yet.");
+    },
+  );
+
+  // ---- Free, measurement-only analysis of a ChatGPT attachment -----------
+  if (deps.analyzeAudio) tool(
+    "analyze_chat_audio",
+    {
+      scope: MCP_SCOPES.write,
+      budget: "analyses",
+      title: "Analyze attached audio",
+      description: "Free account or paid account: analyze the attached original audio, no mastering credit required. Choose loudness for LUFS/true peak/dynamics/stereo or chords for key, BPM and estimated chord progression. Audio up to 25 MB and five minutes. Returns measurements only, never previews, mastered audio or downloads.",
+      inputSchema: z.object({ file: ChatFile, mode: z.enum(["loudness", "chords"]) }).strict(),
+      outputSchema: z.object({
+        mode: z.enum(["loudness", "chords"]), filename: z.string(), note: z.string(),
+        integrated_lufs: z.number().nullable().optional(), true_peak_dbtp: z.number().nullable().optional(),
+        loudness_range_lu: z.number().nullable().optional(), crest_factor_db: z.number().nullable().optional(),
+        stereo_width: z.number().nullable().optional(), stereo_correlation: z.number().nullable().optional(),
+        key: z.string().optional(), bpm: z.number().nullable().optional(), duration_seconds: z.number().nullable().optional(),
+        key_confidence: z.number().nullable().optional(), bpm_confidence: z.number().nullable().optional(),
+        chords: z.array(z.object({ start: z.number(), end: z.number(), chord: z.string() })).optional(), truncated: z.boolean().optional(),
+      }).strict(),
+      annotations: { title: "Analyze attached audio", readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false },
+      _meta: { ...securityMeta(MCP_SCOPES.write, "Analyzing your original audio…", "Analysis ready"), "openai/fileParams": ["file"] },
+    },
+    async ({ file, mode }) => ok(await analyzeChatAudio({ ...deps, file, mode, uid }), "Source audio analysis (no master or credit used)."),
   );
 
   // ---- create_upload ----------------------------------------------------
@@ -165,9 +219,9 @@ export function buildMcpServer({ auth, deps }) {
     {
       scope: MCP_SCOPES.write,
       budget: "uploads",
-      title: "Create an upload link",
+      title: "Create legacy upload link",
       description:
-        "Creates a temporary, single-use upload link for one audio file (WAV, AIFF, FLAC, MP3, AAC/M4A, OGG, WMA or WebM). Show upload_url to the user as a clickable link and ask them to upload their track there, then wait until they confirm it is done before calling start_mastering with the returned upload_id. Does not use any quota.",
+        "Fallback ONLY for clients that cannot pass ChatGPT file attachments. In ChatGPT use upload_chat_audio instead. Creates a temporary, single-use upload link for one audio file (WAV, AIFF, FLAC, MP3, AAC/M4A, OGG, WMA or WebM). Show upload_url to the user as a clickable link and ask them to upload their track there, then wait until they confirm it is done before calling start_mastering with the returned upload_id. Does not use any quota.",
       inputSchema: z
         .object({
           filename: z.string().min(1).max(200).optional().describe("The track's file name if the user mentioned it (used only as a label, e.g. 'my-song.wav')."),
@@ -184,9 +238,10 @@ export function buildMcpServer({ auth, deps }) {
         next_step: z.string(),
       }),
       annotations: { title: "Create upload link", readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false },
-      _meta: securityMeta(MCP_SCOPES.write, "Creating an upload link…", "Upload link ready"),
+      _meta: { ...securityMeta(MCP_SCOPES.write, "Creating an upload link…", "Upload link ready"), "openai/visibility": "private" },
     },
     async ({ filename }) => {
+      await requireChatAllowance(uid, deps);
       if (filename) {
         const ext = path.extname(filename).toLowerCase();
         if (ext && !SUPPORTED_UPLOAD_EXTS.includes(ext)) {
@@ -233,7 +288,7 @@ export function buildMcpServer({ auth, deps }) {
       budget: "masters",
       title: "Start mastering",
       description:
-        "Starts mastering an uploaded track with Auralith Forge's existing engine and presets, asynchronously. Returns a job_id immediately; then poll get_job_status. Uses one master from the user's plan quota (or a purchased single-master credit) — failed masters are refunded automatically. Idempotent: repeating the same call (same upload_id and settings, or the same idempotency_key) returns the existing job instead of mastering and charging again. Only call after the user confirmed the upload finished. genre is required unless mix_preset is given.",
+        "Starts mastering an uploaded track with Auralith Forge's existing engine and presets, asynchronously. Returns a job_id immediately; then poll get_job_status. Requires and consumes one paid-plan master (or a purchased single-master credit; never a free trial) — failed masters are refunded automatically. Idempotent: repeating the same call (same upload_id and settings, or the same idempotency_key) returns the existing job instead of mastering and charging again. Only call after the user confirms the mastering action and settings. genre is required unless mix_preset is given.",
       inputSchema: z
         .object({
           upload_id: UPLOAD_ID,
@@ -265,14 +320,14 @@ export function buildMcpServer({ auth, deps }) {
     },
     async (input) => {
       const upload = store.getUploadForUser(input.upload_id, uid);
-      if (!upload) throw new ToolError("upload_not_found", "No upload with that id exists for this account. Create a new upload with create_upload.");
+      if (!upload) throw new ToolError("upload_not_found", "No upload with that id exists for this account. Attach the file in ChatGPT and use upload_chat_audio.");
       if (upload.status === "pending" || upload.status === "receiving") {
         const why = upload.reject_message ? ` The last attempt was rejected: ${upload.reject_message}` : "";
         throw new ToolError("upload_not_ready", `The file hasn't been uploaded yet.${why} Ask the user to finish uploading at the link, then try again.`, { retryable: true });
       }
-      if (upload.status === "rejected") throw new ToolError("upload_rejected", upload.reject_message || "The uploaded file was rejected. Create a new upload.");
+      if (upload.status === "rejected") throw new ToolError("upload_rejected", upload.reject_message || "The uploaded file was rejected. Attach the audio file again.");
       if (upload.status !== "uploaded" || upload.expires_at < now()) {
-        throw new ToolError("upload_expired", "That upload has expired. Create a new upload with create_upload.");
+        throw new ToolError("upload_expired", "That upload has expired. Attach the audio file again.");
       }
 
       if (!input.genre && !input.mix_preset) throw new ToolError("invalid_input", "genre is required unless mix_preset is given.");
@@ -358,12 +413,12 @@ export function buildMcpServer({ auth, deps }) {
       scope: MCP_SCOPES.read,
       title: "Get mastered result",
       description:
-        "For a completed mastering job, returns the final measurements Auralith produced (integrated loudness in LUFS, true peak in dBTP, before/after loudness range, crest factor, PLR, stereo width/correlation, quality-control result and warnings) and a temporary download link for the mastered WAV. The link expires (see download.expires_at); call this tool again for a fresh link. Masters are kept for 48 hours.",
+        "For a completed mastering job, returns the final measurements Auralith produced (integrated loudness in LUFS, true peak in dBTP, before/after loudness range, crest factor, PLR, stereo width/correlation, quality-control result and warnings) and a temporary download link for the mastered WAV only if paid for. Free trial results never include a download in chat. The link expires (see download.expires_at); call this tool again for a fresh link. Masters are kept for 48 hours.",
       inputSchema: z.object({ job_id: JOB_ID }).strict(),
       outputSchema: z.object({
         job_id: z.string(),
         status: z.literal("completed"),
-        download: z.object({ url: z.string(), filename: z.string(), format: z.string(), expires_at: z.string(), file_available_until: z.string() }),
+        download: z.object({ url: z.string(), filename: z.string(), format: z.string(), expires_at: z.string(), file_available_until: z.string() }).nullable(),
         measurements: z.object({
           integrated_lufs: z.number().nullable(),
           true_peak_dbtp: z.number().nullable(),
@@ -397,24 +452,28 @@ export function buildMcpServer({ auth, deps }) {
       const summary = JSON.parse(job.result || "{}");
       const format = summary.output_format === "mp3" ? "mp3" : "wav";
       const linkExpires = Math.min(now() + config.downloadUrlTtlS * 1000, fileExpires);
-      const token = signedUrls.mintDownload(uid, jobId, linkExpires);
+      const paid = await hasPaidDelivery(ledger, uid, jobId);
+      const token = paid ? signedUrls.mintDownload(uid, jobId, linkExpires) : null;
       const base = path.basename(String(job.original_filename || "track"), path.extname(String(job.original_filename || ""))).replace(/[^A-Za-z0-9 ._-]+/g, "").trim().slice(0, 80) || "track";
       const { output_format: _fmt, ...measurements } = summary;
       const out = {
         job_id: jobId,
         status: "completed",
-        download: {
+        download: paid ? {
           url: `${config.publicOrigin}/mcp/download/${jobId}?token=${encodeURIComponent(token)}`,
           filename: `${base} (Auralith master).${format}`,
           format,
           expires_at: iso(linkExpires),
           file_available_until: iso(fileExpires),
-        },
+        } : null,
         measurements,
       };
       const lufs = measurements.integrated_lufs != null ? `${measurements.integrated_lufs} LUFS integrated` : "loudness n/a";
       const tp = measurements.true_peak_dbtp != null ? `${measurements.true_peak_dbtp} dBTP true peak` : "true peak n/a";
-      return ok(out, `Master ready: ${lufs}, ${tp}. Download (expires ${out.download.expires_at}): ${out.download.url}`);
+      if (!out.download) return ok(out, `Master measurements: ${lufs}, ${tp}. ${PAID_REQUIRED} A download is only issued once payment for this master has been verified.`);
+      const result = ok(out, `Master ready: ${lufs}, ${tp}. Download (expires ${out.download.expires_at}): ${out.download.url}`);
+      result.content.push({ type: "resource_link", uri: out.download.url, name: out.download.filename, mimeType: format === "wav" ? "audio/wav" : "audio/mpeg", description: "Your paid mastered audio" });
+      return result;
     },
   );
 

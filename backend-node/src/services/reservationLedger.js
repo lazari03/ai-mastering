@@ -95,7 +95,7 @@ export function createLedger({ db: dbArg, now = () => new Date(), leaseMs = DEFA
   const resRef = (id) => db().collection(RESERVATIONS).doc(id);
 
   // All parts or none, in one transaction with the reservation record.
-  async function reserve({ reservationId, uid, plan, jobId, parts }) {
+  async function reserve({ reservationId, uid, plan, jobId, parts, validateUser }) {
     return db().runTransaction(async (tx) => {
       const existing = await tx.get(resRef(reservationId));
       if (existing.exists) {
@@ -106,6 +106,7 @@ export function createLedger({ db: dbArg, now = () => new Date(), leaseMs = DEFA
       const t = now();
       const ctx = { month: monthKey(t) };
       const user = (await tx.get(userRef(uid))).data() || {};
+      if (validateUser && !validateUser(user)) return { ok: false, failed: "entitlement_changed" };
       const updates = {};
       const held = {};
       for (const [name, part] of Object.entries(parts)) {
