@@ -60,6 +60,8 @@ let Client;
 let StreamableHTTPClientTransport;
 let jobsDb;
 let userCheck = async () => ({ ok: true });
+let attachmentBytes = null;
+let attachmentRequests = 0;
 
 // ---- helpers --------------------------------------------------------------
 
@@ -269,6 +271,8 @@ before(async () => {
     deps: {
       secret: "test-secret-0123456789",
       uploadDir: process.env.UPLOAD_DIR,
+      analyzeAudio: async (mode) => mode === "chords" ? { key: "C major", bpm: 120, duration: 2, chords: [{ start: 0, end: 2, chord: "C" }] } : { analysis: { integrated_lufs: -20, true_peak_db: -3 } },
+      attachmentFetch: async (_url, opts) => { attachmentRequests++; assert.equal(opts.redirect, "error"); return new Response(attachmentBytes || wav(2)); },
       pythonApiBaseUrl: settings.pythonApiBaseUrl,
       upstreamTimeoutMs: 5000,
       ledger: createLedger({ db }),
@@ -520,12 +524,15 @@ test("read-only grant: write tools answer insufficient_scope with an mcp/www_aut
   await mcp.close();
 });
 
-test("tools/list: five tools with strict schemas, annotations and OAuth security schemes", async () => {
+test("tools/list: seven tools with strict schemas, annotations and OAuth security schemes", async () => {
   const uid = newUser();
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
   const { tools } = await mcp.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["create_upload", "get_account", "get_job_status", "get_master_result", "start_mastering"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["analyze_chat_audio", "create_upload", "get_account", "get_job_status", "get_master_result", "start_mastering", "upload_chat_audio"]);
+  const fileTool = tools.find(t => t.name === "upload_chat_audio");
+  assert.deepEqual(fileTool._meta["openai/fileParams"], ["file"]);
+  assert.deepEqual(fileTool.inputSchema.properties.file.required.sort(), ["download_url", "file_id"]);
   for (const t of tools) {
     assert.equal(typeof t.annotations.readOnlyHint, "boolean");
     assert.equal(t.annotations.destructiveHint, false);
@@ -543,8 +550,8 @@ test("tools/list: five tools with strict schemas, annotations and OAuth security
 
 // ---- mastering flows ----------------------------------------------------------
 
-test("free user: account → upload → master (async) → poll → result → download; quota spent once", async () => {
-  const uid = newUser();
+test("purchased credit: direct attached audio → master → poll → paid download; credit spent once", async () => {
+  const uid = newUser({ extraMasterCredits: 1 });
   pythonCalls = [];
   pythonBehaviour = (_req, res, jobId) => json(200, okMaster(jobId))(_req, res);
   const { tokens } = await connect(uid);
@@ -552,7 +559,9 @@ test("free user: account → upload → master (async) → poll → result → d
 
   const acct = await call(mcp, "get_account");
   assert.equal(acct.data.account.plan, "free");
-  assert.equal(acct.data.masters.remaining, 1);
+  assert.equal(acct.data.masters.remaining, 0);
+  assert.equal(acct.data.masters.website_free_trial_remaining, 1);
+  assert.equal(acct.data.masters.extra_credits, 1);
   assert.equal(acct.data.masters.resets_monthly, false);
   assert.equal(acct.data.professional_tier_available, false);
   assert.deepEqual(acct.data.account, { plan: "free", plan_name: "Free" });
@@ -560,7 +569,11 @@ test("free user: account → upload → master (async) → poll → result → d
   assert.equal("active_jobs" in acct.data, false);
   assert.equal("manage_billing_url" in acct.data, false);
 
-  const { started } = await masterOnce(mcp);
+  const attached = await call(mcp, "upload_chat_audio", { file: { file_id: "file_test", download_url: "https://files.oaiusercontent.com/test", file_name: "song.wav", mime_type: "audio/wav" } });
+  assert.equal(attached.isError, false, JSON.stringify(attached.data));
+  assert.equal(attached.data.status, "uploaded");
+  assert.equal(userDoc(uid).extraMasterCredits, 1);
+  const started = await call(mcp, "start_mastering", { upload_id: attached.data.upload_id, genre: "pop" });
   assert.equal(started.isError, false, JSON.stringify(started.data));
   assert.equal(started.data.deduplicated, false);
   assert.ok(["queued", "processing", "completed"].includes(started.data.status));
@@ -587,7 +600,9 @@ test("free user: account → upload → master (async) → poll → result → d
   assert.match(dl.headers.get("content-disposition"), /attachment; filename="song \(Auralith master\)\.wav"/);
   assert.equal(await dl.text(), `RIFF-mastered-${jobId}`);
 
-  assert.equal(userDoc(uid).freeMasterUsage.used, 1);
+  assert.equal(userDoc(uid).freeMasterUsage, undefined);
+  assert.equal(userDoc(uid).extraMasterCredits, 0);
+  assert.ok(result.raw.content.some(c => c.type === "resource_link" && c.mimeType === "audio/wav"));
   const [reservation] = reservationsOf(uid);
   assert.equal(reservation.state, "completed");
   assert.equal(masterCalls().length, 1);
@@ -602,7 +617,7 @@ test("free user: account → upload → master (async) → poll → result → d
 });
 
 test("duplicate submissions (sequential and concurrent) create one job and one charge", async () => {
-  const uid = newUser({ freeMasterTrialLimit: 3 }); // Legacy allowance permits the two distinct renders.
+  const uid = newUser({ extraMasterCredits: 3 }); // Legacy allowance permits the two distinct renders.
   pythonCalls = [];
   pythonBehaviour = (req, res, jobId) => setTimeout(() => json(200, okMaster(jobId))(req, res), 50);
   const { tokens } = await connect(uid);
@@ -626,7 +641,7 @@ test("duplicate submissions (sequential and concurrent) create one job and one c
   await integration.jobRunner.drain();
 
   assert.equal(masterCalls().length, 2);
-  assert.equal(userDoc(uid).freeMasterUsage.used, 2);
+  assert.equal(userDoc(uid).extraMasterCredits, 1);
   await mcp.close();
 });
 
@@ -652,50 +667,123 @@ test("active paid subscriber: Professional tier allowed, monthly quota charged",
   await mcp.close();
 });
 
-test("expired subscription falls back to Free: Professional refused (plan_required), nothing charged", async () => {
+test("free or expired subscription without purchased credits: attachment and legacy upload rejected before transfer", async () => {
   const uid = newUser({ subscription: { status: "canceled", productId: "prod_studio_test", currentPeriodEnd: new Date(Date.now() - 86400000), endedAt: new Date(Date.now() - 86400000) } });
-  pythonCalls = [];
-  const { tokens } = await connect(uid);
-  const mcp = await mcpClient(tokens.access_token);
+  const mcp = await mcpClient((await connect(uid)).tokens.access_token);
   const acct = await call(mcp, "get_account");
   assert.equal(acct.data.account.plan, "free");
-  assert.equal(acct.data.subscription.active, false);
-  const { started } = await masterOnce(mcp, { tier: "professional" });
-  assert.equal(started.isError, true);
-  assert.equal(started.data.error.code, "plan_required");
-  assert.equal(masterCalls().length, 0);
+  assert.equal(acct.data.masters.can_master_now, false);
+  assert.equal(acct.data.masters.website_free_trial_remaining, 1);
+  const requests = attachmentRequests;
+  const args = { file: { file_id: "file_test", download_url: "https://files.oaiusercontent.com/test", file_name: "song.wav" } };
+  assert.equal((await call(mcp, "upload_chat_audio", args)).data.error.code, "paid_master_required");
+  assert.equal((await call(mcp, "create_upload", {})).data.error.code, "paid_master_required");
+  assert.equal(attachmentRequests, requests);
   assert.equal(reservationsOf(uid).length, 0);
   assert.equal(userDoc(uid).freeMasterUsage, undefined);
   await mcp.close();
 });
 
-test("exhausted quota: refused with quota_exhausted (no render, no job); a purchased credit unlocks one master", async () => {
-  const uid = newUser({ freeMasterUsage: { used: 3 } });
-  pythonCalls = [];
-  pythonBehaviour = (_req, res, jobId) => json(200, okMaster(jobId))(_req, res);
-  const { tokens } = await connect(uid);
-  const mcp = await mcpClient(tokens.access_token);
-  const acct = await call(mcp, "get_account");
-  assert.equal(acct.data.masters.can_master_now, false);
-  const { created, started } = await masterOnce(mcp);
-  assert.equal(started.isError, true);
-  assert.equal(started.data.error.code, "quota_exhausted");
-  assert.equal(started.data.error.retryable, false);
-  assert.equal(masterCalls().length, 0);
-  assert.equal(integration.store.db.prepare("SELECT COUNT(*) AS n FROM mcp_jobs WHERE uid = ?").get(uid).n, 0);
+test("free user can analyze original audio without renders, credits, or delivery links", async () => {
+  const uid = newUser();
+  const client = await mcpClient((await connect(uid)).tokens.access_token);
+  const file = { file_id: "file_test", download_url: "https://files.oaiusercontent.com/test", file_name: "song.wav" };
+  const loudness = await call(client, "analyze_chat_audio", { file, mode: "loudness" });
+  assert.equal(loudness.isError, false, JSON.stringify(loudness.data));
+  assert.equal(loudness.data.integrated_lufs, -20);
+  const chords = await call(client, "analyze_chat_audio", { file, mode: "chords" });
+  assert.equal(chords.isError, false, JSON.stringify(chords.data));
+  assert.equal(chords.data.key, "C major");
+  assert.equal(chords.data.bpm, 120);
+  for (const out of [loudness, chords]) {
+    assert.equal("upload_id" in out.data, false);
+    assert.equal("download" in out.data, false);
+    assert.ok(!out.raw.content.some(c => c.type === "resource_link"));
+  }
+  assert.equal(integration.store.countOpenUploads(uid), 0);
+  assert.equal(userDoc(uid).freeMasterUsage, undefined);
+  assert.equal(reservationsOf(uid).length, 0);
+  await client.close();
+});
 
-  db.store.set(`users/${uid}`, { ...userDoc(uid), extraMasterCredits: 1 });
-  const retry = await call(mcp, "start_mastering", { upload_id: created.data.upload_id, genre: "pop" });
-  assert.equal(retry.isError, false, JSON.stringify(retry.data));
+test("only one of two simultaneous requests may consume the last paid credit", async () => {
+  const uid = newUser({ extraMasterCredits: 1 });
+  const mcp = await mcpClient((await connect(uid)).tokens.access_token);
+  const up = await call(mcp, "create_upload", {});
+  await upload(up.data, wav(2));
+  const results = await Promise.all(["pop", "rock"].map(genre => call(mcp, "start_mastering", { upload_id: up.data.upload_id, genre })));
+  assert.equal(results.filter(r => !r.isError).length, 1);
+  assert.equal(results.filter(r => r.isError).length, 1);
   await integration.jobRunner.drain();
   assert.equal(userDoc(uid).extraMasterCredits, 0);
-  assert.equal(userDoc(uid).freeMasterUsage.used, 3);
+  assert.equal(userDoc(uid).freeMasterUsage, undefined);
+  const id = results.find(r => !r.isError).data.job_id;
+  assert.ok((await call(mcp, "get_master_result", { job_id: id })).data.download.url);
   await mcp.close();
 });
 
+test("old free trial result cannot mint or use a chat download link", async () => {
+  const uid = newUser({ extraMasterCredits: 1 });
+  const mcp = await mcpClient((await connect(uid)).tokens.access_token);
+  const { started } = await masterOnce(mcp);
+  await integration.jobRunner.drain();
+  const jobId = started.data.job_id;
+  const paid = await call(mcp, "get_master_result", { job_id: jobId });
+  assert.ok(paid.data.download.url);
+  const key = `renderReservations/${jobId}`;
+  const r = db.store.get(key);
+  db.store.set(key, { ...r, plan: "free", parts: { master: { kind: "quota", counter: "freeMasterUsage", status: "kept" } } });
+  const free = await call(mcp, "get_master_result", { job_id: jobId });
+  assert.equal(free.data.download, null);
+  assert.ok(!free.raw.content.some(c => c.type === "resource_link"));
+  assert.equal((await fetch(paid.data.download.url)).status, 404);
+  await mcp.close();
+});
+
+test("credit removed after upload: start refuses and never spends a free trial", async () => {
+  const uid = newUser({ extraMasterCredits: 1 });
+  const mcp = await mcpClient((await connect(uid)).tokens.access_token);
+  const created = await call(mcp, "create_upload", {});
+  await upload(created.data, wav(2));
+  db.store.set(`users/${uid}`, { extraMasterCredits: 0 });
+  const args = { upload_id: created.data.upload_id, genre: "pop" };
+  const stopped = await call(mcp, "start_mastering", args);
+  assert.equal(stopped.data.error.code, "paid_master_required");
+  assert.equal(reservationsOf(uid).length, 0);
+  db.store.set(`users/${uid}`, { extraMasterCredits: 1 });
+  const retry = await call(mcp, "start_mastering", args);
+  assert.equal(retry.isError, false, JSON.stringify(retry.data));
+  await integration.jobRunner.drain();
+  assert.equal(userDoc(uid).extraMasterCredits, 0);
+  assert.equal(userDoc(uid).freeMasterUsage, undefined);
+  await mcp.close();
+});
+
+test("attachment validation rejects arbitrary URLs, oversized files, and nonaudio", async () => {
+  const uid = newUser({ extraMasterCredits: 1 });
+  const mcp = await mcpClient((await connect(uid)).tokens.access_token);
+  const args = { file_id: "file_test", download_url: "https://files.oaiusercontent.com/test", file_name: "song.wav" };
+  const requests = attachmentRequests;
+  for (const url of ["http://files.oaiusercontent.com/test", "https://localhost/test", "https://files.oaiusercontent.com.evil.test/test", "https://example.com/test"]) {
+    assert.equal((await call(mcp, "upload_chat_audio", { file: { ...args, download_url: url } })).data.error.code, "invalid_attachment");
+  }
+  assert.equal(attachmentRequests, requests);
+  try {
+    attachmentBytes = Buffer.alloc(1024 * 1024 + 1);
+    assert.equal((await call(mcp, "upload_chat_audio", { file: args })).data.error.code, "file_too_large");
+    attachmentBytes = Buffer.from("not audio");
+    assert.equal((await call(mcp, "upload_chat_audio", { file: args })).data.error.code, "unsupported_format");
+    attachmentBytes = wav(2);
+    const good = await call(mcp, "upload_chat_audio", { file: { file_id: "file_test", download_url: args.download_url } });
+    assert.equal(good.isError, false, JSON.stringify(good.data));
+    assert.equal(good.data.filename, "track.wav");
+    assert.equal(userDoc(uid).extraMasterCredits, 1);
+  } finally { attachmentBytes = null; await mcp.close(); }
+});
+
 test("isolation: another account can't use, see or download someone else's upload, job or file", async () => {
-  const alice = newUser();
-  const bob = newUser();
+  const alice = newUser({ extraMasterCredits: 2 });
+  const bob = newUser({ extraMasterCredits: 2 });
   pythonBehaviour = (_req, res, jobId) => json(200, okMaster(jobId))(_req, res);
   const a = await mcpClient((await connect(alice)).tokens.access_token);
   const b = await mcpClient((await connect(bob)).tokens.access_token);
@@ -736,7 +824,7 @@ test("isolation: another account can't use, see or download someone else's uploa
 });
 
 test("upload validation: not-audio, extension mismatch, oversized and over-long files are refused; the link stays usable", async () => {
-  const uid = newUser();
+  const uid = newUser({ extraMasterCredits: 2 });
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
   const created = await call(mcp, "create_upload", { filename: "song.wav" });
@@ -780,7 +868,7 @@ test("upload validation: not-audio, extension mismatch, oversized and over-long 
 });
 
 test("invalid settings are rejected before anything is charged", async () => {
-  const uid = newUser();
+  const uid = newUser({ extraMasterCredits: 2 });
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
   const created = await call(mcp, "create_upload", {});
@@ -801,12 +889,12 @@ test("invalid settings are rejected before anything is charged", async () => {
   const preset = await call(mcp, "start_mastering", { upload_id: created.data.upload_id, mix_preset: "streaming_pop_glue" });
   assert.equal(preset.isError, false, JSON.stringify(preset.data));
   await integration.jobRunner.drain();
-  assert.equal(userDoc(uid).freeMasterUsage.used, 1);
+  assert.equal(userDoc(uid).extraMasterCredits, 1);
   await mcp.close();
 });
 
 test("processing failures: engine crash → failed/retryable + refunded; bad audio → failed/not retryable; retry creates a new job", async () => {
-  const uid = newUser();
+  const uid = newUser({ extraMasterCredits: 2 });
   pythonCalls = [];
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
@@ -820,7 +908,7 @@ test("processing failures: engine crash → failed/retryable + refunded; bad aud
   assert.equal(s1.data.status, "failed");
   assert.equal(s1.data.error.retryable, true);
   assert.doesNotMatch(JSON.stringify(s1.data), /Traceback|\.py/);
-  assert.equal(userDoc(uid).freeMasterUsage.used, 0, "refunded");
+  assert.equal(userDoc(uid).extraMasterCredits, 2, "refunded");
   assert.equal(reservationsOf(uid)[0].state, "refunded");
   const res1 = await call(mcp, "get_master_result", { job_id: first.data.job_id });
   assert.equal(res1.data.error.code, "job_failed");
@@ -842,13 +930,13 @@ test("processing failures: engine crash → failed/retryable + refunded; bad aud
   assert.equal(s3.data.error.code, "server_busy");
   assert.equal(s3.data.error.retryable, true);
 
-  assert.equal(userDoc(uid).freeMasterUsage.used, 0);
+  assert.equal(userDoc(uid).extraMasterCredits, 2);
   assert.equal(masterCalls().length, 3);
   await mcp.close();
 });
 
 test("result expiry: after the 48h file window get_master_result and the download link answer result_expired", async () => {
-  const uid = newUser();
+  const uid = newUser({ extraMasterCredits: 2 });
   pythonBehaviour = (_req, res, jobId) => json(200, okMaster(jobId))(_req, res);
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
@@ -864,7 +952,7 @@ test("result expiry: after the 48h file window get_master_result and the downloa
 test("concurrent users: independent jobs, each user sees only their own result; per-user active cap holds", async () => {
   pythonCalls = [];
   pythonBehaviour = (req, res, jobId) => setTimeout(() => json(200, okMaster(jobId))(req, res), 30);
-  const users = [newUser(), newUser(), newUser({ freeMasterTrialLimit: 3 }), newUser()];
+  const users = [newUser({ extraMasterCredits: 2 }), newUser({ extraMasterCredits: 2 }), newUser({ extraMasterCredits: 4 }), newUser({ extraMasterCredits: 2 })];
   const clients = await Promise.all(users.map(async (uid) => mcpClient((await connect(uid)).tokens.access_token)));
   const runs = await Promise.all(clients.map((c) => masterOnce(c)));
   for (const r of runs) assert.equal(r.started.isError, false, JSON.stringify(r.started.data));
@@ -872,7 +960,7 @@ test("concurrent users: independent jobs, each user sees only their own result; 
   const results = await Promise.all(clients.map((c, i) => call(c, "get_master_result", { job_id: runs[i].started.data.job_id })));
   for (const r of results) assert.equal(r.isError, false);
   assert.equal(new Set(runs.map((r) => r.started.data.job_id)).size, 4);
-  for (const uid of users) assert.equal(userDoc(uid).freeMasterUsage.used, 1);
+  for (const [i, uid] of users.entries()) assert.equal(userDoc(uid).extraMasterCredits, i === 2 ? 3 : 1);
   // Cross-check: user 0 can't read user 1's job.
   assert.equal((await call(clients[0], "get_job_status", { job_id: runs[1].started.data.job_id })).data.error.code, "job_not_found");
 
@@ -907,7 +995,7 @@ test("restart recovery: an orphaned active job is failed as interrupted (or comp
 });
 
 test("account deletion revokes ChatGPT access and removes MCP data", async () => {
-  const uid = newUser();
+  const uid = newUser({ extraMasterCredits: 1 });
   const { tokens } = await connect(uid);
   const mcp = await mcpClient(tokens.access_token);
   await call(mcp, "create_upload", {});

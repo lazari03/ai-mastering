@@ -195,7 +195,7 @@ export default function HomeClient() {
             {lang === "sq" ? "Nis masterizimin nga ChatGPT" : "Start your next master in ChatGPT"}
           </h2>
           <p className="mt-2 text-sm text-text-secondary">
-            {lang === "sq" ? "Kërko një lidhje për ngarkim dhe kontrollo ecurinë e këngës në bisedë." : "Ask for an upload link, start mastering and check your track’s progress in the same conversation."}
+            {lang === "sq" ? "Bashkëngjit skedarin audio në ChatGPT. Masterizimi kërkon një plan me pagesë ose kredit të blerë." : "Attach your audio in ChatGPT and check progress in the same conversation. Mastering requires a paid plan or purchased credit."}
           </p>
         </div>
         <Link href="/chatgpt" className="shrink-0 self-start rounded-full bg-black px-6 py-3 text-sm font-semibold text-white sm:self-center">

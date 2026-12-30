@@ -21,15 +21,16 @@
       "interface": {
         "displayName": "Auralith Forge",
         "shortDescription": "Master tracks with Auralith",
-        "longDescription": "Connect your Auralith Forge account to master a track from ChatGPT. Upload a WAV, AIFF, FLAC, MP3 or other common audio file through a private link, pick a genre and loudness target, and get back the integrated loudness, true peak and quality-control results together with a temporary download link for the mastered WAV. Masters use your existing Auralith plan and quota — exactly like masters made on auralithforge.app.",
+        "longDescription": "Connect your Auralith Forge account, attach audio directly in ChatGPT, and check your remaining paid-plan allowance or purchased credits. Free accounts can check account details and analyze original audio for loudness, key, BPM and chords without rendering audio. With a paid plan or purchased credit, master a track and receive its WAV download and quality measurements in the conversation. Free previews and free trial mastering are available only on auralithforge.app.",
         "developerName": "Auralith Forge",
         "category": "Productivity",
         "capabilities": [
-          "Check plan and remaining masters",
-          "Upload audio",
-          "Master tracks",
+          "Check plan and remaining paid masters",
+          "Analyze source audio (loudness, key, BPM and chords)",
+          "Attach audio directly in ChatGPT",
+          "Master tracks with paid allowance",
           "Report loudness and true peak",
-          "Download mastered WAV"
+          "Download paid mastered WAV"
         ],
         "websiteURL": "https://auralithforge.app",
         "supportURL": "https://auralithforge.app/terms",

@@ -9,6 +9,7 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 
 import { SUPPORTED_UPLOAD_EXTS } from "./config.js";
 import { validateAudioFile } from "./audioValidation.js";
+import { hasPaidDelivery, requireChatAllowance } from "./paidAccess.js";
 
 // Browser-facing file endpoints for the MCP integration, under /mcp/ on the
 // public origin (Caddy routes /mcp* to node-api):
@@ -129,7 +130,7 @@ const UPLOAD_SCRIPT = `
   });
 })();`;
 
-export function createFileRouter({ store, config, signedUrls, uploadDir, jobsService, pythonApiBaseUrl, fetchImpl = fetch, log = console, now = () => Date.now() }) {
+export function createFileRouter({ store, config, signedUrls, uploadDir, jobsService, ledger, allowanceDeps, pythonApiBaseUrl, fetchImpl = fetch, log = console, now = () => Date.now() }) {
   const router = express.Router();
   const pageLimiter = ipLimiter(120, 5 * 60 * 1000);
   const putLimiter = ipLimiter(config.rateLimits.uploadPutsPerIp, 15 * 60 * 1000);
@@ -147,7 +148,7 @@ export function createFileRouter({ store, config, signedUrls, uploadDir, jobsSer
     return { upload };
   }
 
-  router.get("/mcp/upload/:uploadId", pageLimiter, (req, res) => {
+  router.get("/mcp/upload/:uploadId", pageLimiter, async (req, res) => {
     const access = checkUploadAccess(req);
     if (!access.upload || access.status) {
       const done = access.code === "already_uploaded";
@@ -155,6 +156,9 @@ export function createFileRouter({ store, config, signedUrls, uploadDir, jobsSer
         title: done ? "Upload complete" : "Link unavailable",
         body: `<h1>${done ? "Upload complete" : "This link can't be used"}</h1><p class="${done ? "ok" : "err"}">${escapeHtml(access.message)}</p>`,
       });
+    }
+    try { await requireChatAllowance(access.upload.uid, allowanceDeps); } catch (error) {
+      return sendPage(res, 402, { title: "Paid mastering required", body: `<h1>Mastering unavailable</h1><p>${escapeHtml(error.message)}</p>` });
     }
     const lastError = access.upload.reject_message ? `<p class="err">Last attempt: ${escapeHtml(access.upload.reject_message)}</p>` : "";
     return sendPage(res, 200, {
@@ -178,6 +182,7 @@ ${lastError}
     const access = checkUploadAccess(req);
     if (!access.upload || access.status) return deny(access.status, access.code, access.message);
     const upload = access.upload;
+    try { await requireChatAllowance(upload.uid, allowanceDeps); } catch (error) { return deny(402, error.code, error.message); }
 
     const name = path.basename(String(req.query.name || upload.filename || "")).slice(0, 200);
     const ext = path.extname(name).toLowerCase();
@@ -264,6 +269,7 @@ ${lastError}
     if (!claim) return notFound();
     const job = store.getJobForUser(jobId, claim.uid);
     if (!job || job.status !== "completed") return notFound();
+    if (!(await hasPaidDelivery(ledger, claim.uid, jobId))) return notFound();
     // The website's job record carries the 48h file expiry; files past it
     // are gone (or about to be) regardless of the token.
     const record = await jobsService.getJob(claim.uid, jobId).catch(() => null);
